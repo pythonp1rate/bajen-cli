@@ -1,0 +1,25 @@
+// The safe bridge between the window (renderer.js) and the main part (main.js).
+// Every terminal call names its tab, so each tab talks to its own shell.
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('bajen', {
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  start: (id, cols, rows, cwdFrom) => ipcRenderer.send('term:start', { id, cols, rows, cwdFrom }),
+  input: (id, data) => ipcRenderer.send('term:input', { id, data }),
+  resize: (id, cols, rows) => ipcRenderer.send('term:resize', { id, cols, rows }),
+  close: (id) => ipcRenderer.send('term:close', { id }),
+  info: (id) => ipcRenderer.invoke('term:info', { id }),
+  folder: (id) => ipcRenderer.invoke('term:folder', { id }),
+  listFolder: (dir) => ipcRenderer.invoke('fs:list', { dir }),
+  readFile: (file) => ipcRenderer.invoke('fs:read', { file }),
+  writeFile: (file, text) => ipcRenderer.invoke('fs:write', { file, text }),
+  create: (target, dir) => ipcRenderer.invoke('fs:create', { target, dir }),
+  rename: (from, to) => ipcRenderer.invoke('fs:rename', { from, to }),
+  openExternal: (url) => ipcRenderer.send('open:external', url),
+  onData: (callback) => ipcRenderer.on('term:data', (_event, msg) => callback(msg.id, msg.data)),
+  onExit: (callback) => ipcRenderer.on('term:exit', (_event, msg) => callback(msg.id)),
+  copy: (text) => ipcRenderer.send('clipboard:write', text),
+  paste: () => ipcRenderer.invoke('clipboard:read'),
+  newWindow: () => ipcRenderer.send('window:new'),
+  closeWindow: () => ipcRenderer.send('window:close'),
+});

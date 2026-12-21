@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data: file:">
+  <title>BAJEN</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <canvas id="snow"></canvas>
+  <main id="glass">
+    <header id="tabbar">
+      <div id="tabs"></div>
+      <button id="new-tab" class="bar-button" title="New tab (Ctrl+Shift+T)">+</button>
+      <button id="toggle-ide" class="bar-button ide-button" title="IDE mode: file sidebar, editor and terminal panel (Ctrl+Shift+E)">&#xf121;</button>
+      <div id="brand">BAJEN<span class="dot"> ●</span></div>
+    </header>
+    <div id="workspace">
+      <aside id="sidebar">
+        <div class="side-head">
+          <span class="side-title">EXPLORER</span>
+          <span id="side-root"></span>
+          <button id="side-new-file" class="mini-button" title="New file">&#xea7f;</button>
+          <button id="side-new-folder" class="mini-button" title="New folder">&#xea80;</button>
+          <button id="side-refresh" class="mini-button" title="Refresh">&#xf021;</button>
+        </div>
+        <div id="tree"></div>
+      </aside>
+      <div id="sidebar-resizer" class="resizer vertical"></div>
+      <div id="center">
+        <div id="editor-area">
+          <div id="editor-bar">
+            <div id="editor-tabs"></div>
+            <div id="editor-actions">
+              <div id="md-views" class="segmented" title="How to show this Markdown file">
+                <button data-view="code" title="Markdown text (Ctrl+Shift+V switches)"><span class="glyph">&#xf121;</span>Code</button>
+                <button data-view="split" title="Text and preview side by side"><span class="glyph">&#xf0db;</span>Split</button>
+                <button data-view="preview" title="Preview only (Ctrl+Shift+V switches)"><span class="glyph">&#xf06e;</span>Preview</button>
+              </div>
+              <button id="act-sidebar" class="act" title="Show / hide the explorer (Ctrl+Shift+B)">&#xf0c9;</button>
+              <button id="act-panel" class="act" title="Show / hide the terminal (Ctrl+J)">&#xf120;</button>
+            </div>
+          </div>
+          <div id="editor-wrap">
+            <div id="editor"></div>
+            <div id="preview-resizer" class="resizer vertical"></div>
+            <article id="preview" class="markdown-body" tabindex="0"></article>
+            <div id="image-view"><img id="image-img" alt=""></div>
+            <div id="editor-empty">
+              <div class="empty-mark">BAJEN</div>
+              <div class="empty-hints">
+                <div><span>Open a file</span><kbd>click it in the explorer</kbd></div>
+                <div><span>Save</span><kbd>:w</kbd><kbd>Ctrl+S</kbd></div>
+                <div><span>Close file</span><kbd>:q</kbd></div>
+                <div><span>Type text</span><kbd>i</kbd> then <kbd>Esc</kbd> when done</div>
+                <div><span>Editor ⇄ terminal</span><kbd>Ctrl+`</kbd></div>
+                <div><span>Show / hide sidebar</span><kbd>Ctrl+Shift+B</kbd></div>
+                <div><span>Leave IDE mode</span><kbd>Ctrl+Shift+E</kbd></div>
+              </div>
+            </div>
+          </div>
+          <div id="editor-status">
+            <span id="mode" class="mode"><span class="dot"></span><span id="mode-name">NORMAL</span></span>
+            <span class="seg branch"><span class="glyph">&#xe0a0;</span><span id="ed-branch"></span></span>
+            <span class="seg file"><span id="ed-file"></span><span id="ed-modified"></span></span>
+            <span class="spacer"></span>
+            <span class="seg" id="ed-position"></span>
+            <span class="seg text-only" id="ed-indent"></span>
+            <span class="seg text-only">UTF-8</span>
+            <span class="seg" id="ed-language"></span>
+          </div>
+        </div>
+        <div id="panel-resizer" class="resizer horizontal"></div>
+        <div id="panel">
+          <div id="panel-head"><span class="glyph">&#xf120;</span> TERMINAL</div>
+          <section id="terminals"></section>
+        </div>
+      </div>
+    </div>
+    <div id="toast"></div>
+    <footer id="statusbar">
+      <span class="item"><span class="glyph"></span><span id="status-branch">no git</span></span>
+      <span class="item"><span class="glyph"></span><span id="status-folder">~</span></span>
+      <span class="spacer"></span>
+      <span class="item"><span class="glyph"></span><span id="status-program">fish</span></span>
+      <span class="item" id="status-tabs">tab 1 of 1</span>
+      <span class="item" id="status-theme"></span>
+    </footer>
+  </main>
+
+  <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+  <script src="../node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+  <script src="../node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
+  <script src="editor.bundle.js"></script>
+  <script src="snow.js"></script>
+  <script src="scene.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

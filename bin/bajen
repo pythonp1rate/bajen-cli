@@ -1,0 +1,23 @@
+#!/bin/sh
+# Opens BAJEN in its own window.
+# Type "bajen" in any terminal: BAJEN opens on its own and the terminal is free again straight away.
+# You can even close that terminal; BAJEN keeps running. The Hyprland shortcut Super+B uses this too.
+# It finds the app next to itself (../app), so the folder can live anywhere.
+HERE="$(dirname "$(readlink -f "$0")")"
+APP="$(readlink -f "$HERE/../app")"
+ELECTRON="$APP/node_modules/electron/dist/electron"
+
+if [ ! -x "$ELECTRON" ]; then
+    echo "bajen: can't find the app in $APP (see docs/HOW-TO.md, \"If it won't start\")" >&2
+    exit 1
+fi
+
+cd "$APP" || exit 1
+
+# Test helper (BAJEN_SNAPSHOT): stay attached so the test can wait for it.
+if [ -n "$BAJEN_SNAPSHOT" ]; then
+    exec "$ELECTRON" "$APP" "$@" >/dev/null 2>&1
+fi
+
+# setsid: start BAJEN as its own program, not tied to the terminal you typed "bajen" in.
+setsid -f "$ELECTRON" "$APP" "$@" >/dev/null 2>&1 </dev/null

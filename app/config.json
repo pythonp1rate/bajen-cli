@@ -1,0 +1,31 @@
+{
+  "theme": "clawd-snow-day",
+  "logo": "../logos/logo.txt",
+  "logoColors": {
+    "style": "plain",
+    "gradient": [
+      "#ee8059",
+      "#e87ba4",
+      "#6da7ec"
+    ],
+    "stripes": [
+      "#ffffff",
+      "#5a9e3a"
+    ],
+    "direction": "rows",
+    "stripeWidth": 1,
+    "shadow": "#24502c"
+  },
+  "subtitle": "mads terminal",
+  "shell": "fish",
+  "fontFamily": "JetBrainsMono Nerd Font Mono",
+  "fontSize": 13,
+  "lineHeight": 1.15,
+  "copyOnSelect": true,
+  "animatedBackground": true,
+  "editor": {
+    "vimKeys": true,
+    "relativeLineNumbers": false,
+    "tabSize": 4
+  }
+}

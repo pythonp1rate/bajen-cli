@@ -1,0 +1,714 @@
+/* BAJEN look: the animated scene behind, a dark glass panel in front, and inside it
+   a tab bar on top, the terminals in the middle and a status bar at the bottom,
+   laid out like the Claude app and Cursor.
+   The colours come from the theme file (themes/*.json); renderer.js fills in these variables. */
+
+:root {
+  --sky-top: #0c1229;
+  --sky-bottom: #1c2547;
+  --glass: rgba(var(--base-rgb), 0.6);
+  --glass-border: rgba(243, 245, 251, 0.10);
+  --accent: #ee8059;
+  --text: #f3f5fb;
+  --text-dim: #98a2bf;
+  --base-rgb: 12, 18, 41;
+  --ui-font: "Inter", "Noto Sans", system-ui, sans-serif;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 100%);
+  font-family: var(--ui-font);
+  color: var(--text);
+  user-select: none;
+}
+
+#scene,
+#snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#scene { image-rendering: pixelated; }
+#snow { pointer-events: none; }
+
+#glass {
+  position: fixed;
+  inset: 10px;
+  border-radius: 14px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 40px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---------- tab bar ---------- */
+
+#tabbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+#tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#tabs::-webkit-scrollbar { display: none; }
+
+.tab {
+  position: relative;
+  flex: 0 1 200px;
+  min-width: 110px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  cursor: default;
+  transition: background 120ms, color 120ms;
+}
+.tab:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.tab.active {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.tab .icon {
+  flex: 0 0 auto;
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 12px;
+  color: var(--accent);
+  opacity: 0.85;
+}
+.tab .title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab .close {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tab:hover .close,
+.tab.active .close { opacity: 0.6; }
+.tab .close:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+
+.bar-button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 17px;
+  cursor: pointer;
+}
+.bar-button:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+
+.ide-button {
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 14px;
+}
+body.ide #toggle-ide { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+#brand {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+}
+#brand .dot { color: var(--accent); }
+
+/* ---------- terminals ---------- */
+
+/* ---------- workspace: sidebar | editor over terminal panel ---------- */
+
+#workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+#center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#terminals {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Outside IDE mode only the terminal shows. */
+#sidebar, #sidebar-resizer, #editor-area, #panel-resizer, #panel-head { display: none; }
+
+body.ide #sidebar { display: flex; }
+body.ide #sidebar-resizer, body.ide #panel-resizer { display: block; }
+body.ide #editor-area { display: flex; }
+body.ide #panel-head { display: flex; }
+body.ide #panel { flex: 0 0 var(--panel-h, 32%); }
+body.ide.no-sidebar #sidebar, body.ide.no-sidebar #sidebar-resizer { display: none; }
+body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
+
+/* ---------- sidebar (explorer) ---------- */
+
+#sidebar {
+  flex: 0 0 var(--sidebar-w, 250px);
+  min-width: 0;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 14px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+.side-title { font-weight: 600; }
+#side-root {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0;
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.mini-button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mini-button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+#tree {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 2px 6px 10px;
+  font-size: 12.5px;
+}
+#tree::-webkit-scrollbar { width: 8px; }
+#tree::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 4px; }
+
+.node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding-right: 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  cursor: default;
+  color: var(--text);
+}
+.node:hover { background: rgba(255, 255, 255, 0.06); }
+.node.selected { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.node.hidden-file { opacity: 0.55; }
+.node .chev {
+  width: 12px;
+  flex: 0 0 12px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 10px;
+  transition: transform 120ms;
+}
+.node.open .chev { transform: rotate(90deg); }
+.node .ficon {
+  width: 16px;
+  flex: 0 0 16px;
+  text-align: center;
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 13px;
+}
+.node .fname { overflow: hidden; text-overflow: ellipsis; }
+
+#tree:focus { outline: none; }
+.node.naming { background: rgba(255, 255, 255, 0.05); }
+.name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: rgba(var(--base-rgb), 0.9);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+/* ---------- right-click menu ---------- */
+
+#context-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 180px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(var(--base-rgb), 0.97);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 12.5px;
+  display: none;
+}
+#context-menu.show { display: block; }
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: default;
+}
+.menu-item:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.menu-item .hint { color: var(--text-dim); font-size: 11px; }
+.menu-line { height: 1px; margin: 4px 6px; background: var(--glass-border); }
+
+/* ---------- resizers ---------- */
+
+.resizer { flex: 0 0 auto; background: var(--glass-border); }
+.resizer.vertical { width: 1px; cursor: col-resize; position: relative; }
+.resizer.horizontal { height: 1px; cursor: row-resize; position: relative; }
+.resizer::after { content: ""; position: absolute; inset: -4px; }
+.resizer:hover, .resizer.dragging { background: var(--accent); }
+
+/* ---------- editor ---------- */
+
+#editor-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  background: rgba(var(--base-rgb), 0.74);
+}
+
+#editor-bar {
+  flex: 0 0 auto;
+  display: flex;
+  height: 34px;
+  border-bottom: 1px solid var(--glass-border);
+}
+#editor-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Buttons on the right of the file tabs, like Cursor's editor actions. */
+#editor-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+.act {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 13px;
+  cursor: pointer;
+}
+.act:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.act.off { opacity: 0.45; }
+
+.segmented {
+  display: none;
+  height: 24px;
+  margin-right: 4px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+}
+body.md-file .segmented { display: flex; }
+.segmented button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-dim);
+  font: 500 11.5px var(--ui-font);
+  cursor: pointer;
+}
+.segmented button .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; font-size: 11.5px; }
+.segmented button:hover { color: var(--text); }
+.segmented button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+.segmented button.on .glyph { color: var(--accent); }
+#editor-tabs::-webkit-scrollbar { display: none; }
+
+.etab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 12px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  border-right: 1px solid var(--glass-border);
+  white-space: nowrap;
+  cursor: default;
+}
+.etab:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
+.etab.active { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.etab.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.etab .ficon { font-family: "JetBrainsMono Nerd Font Mono", monospace; font-size: 12.5px; }
+.etab .eclose {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.etab .eclose:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+/* A changed, unsaved file shows a dot in place of the × until you hover it. */
+.etab.modified .eclose::before { content: "●"; font-size: 10px; }
+.etab.modified .eclose { font-size: 0; opacity: 0.9; color: var(--accent); }
+.etab.modified .eclose:hover { font-size: 14px; color: inherit; }
+.etab.modified .eclose:hover::before { content: ""; }
+
+#editor-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+#editor { position: relative; flex: 1 1 0; min-width: 0; }
+#preview, #preview-resizer { display: none; }
+#editor-wrap.view-split #preview { display: block; flex: 0 0 var(--preview-w, 50%); }
+#editor-wrap.view-split #preview-resizer { display: block; }
+#editor-wrap.view-preview #editor { display: none; }
+#editor-wrap.view-preview #preview { display: block; flex: 1 1 auto; }
+
+/* ---------- Markdown preview ---------- */
+
+#preview {
+  min-width: 0;
+  overflow: auto;
+  padding: 26px 40px 60px;
+  font-family: var(--ui-font);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--text);
+  outline: none;
+}
+#editor-wrap.view-preview #preview > * { max-width: 820px; margin-left: auto; margin-right: auto; }
+#preview::-webkit-scrollbar { width: 10px; }
+#preview::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 5px; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+  margin: 1.4em 0 0.5em;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body h1 { font-size: 1.9em; padding-bottom: 0.3em; border-bottom: 1px solid var(--glass-border); }
+.markdown-body h2 { font-size: 1.45em; padding-bottom: 0.25em; border-bottom: 1px solid var(--glass-border); }
+.markdown-body h3 { font-size: 1.2em; }
+.markdown-body h1, .markdown-body h2 { color: var(--t-brightWhite, var(--text)); }
+.markdown-body h3, .markdown-body h4 { color: var(--text); }
+.markdown-body p, .markdown-body ul, .markdown-body ol, .markdown-body table, .markdown-body pre, .markdown-body blockquote { margin: 0 0 1em; }
+.markdown-body ul, .markdown-body ol { padding-left: 1.6em; }
+.markdown-body li + li { margin-top: 0.25em; }
+.markdown-body a { color: var(--t-blue, var(--accent)); text-decoration: none; }
+.markdown-body a:hover { text-decoration: underline; }
+.markdown-body strong { color: var(--t-brightWhite, var(--text)); }
+.markdown-body code {
+  font-family: var(--code-font);
+  font-size: 0.86em;
+  padding: 0.15em 0.4em;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+.markdown-body pre {
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--glass-border);
+  overflow: auto;
+}
+.markdown-body pre code { padding: 0; background: none; color: var(--text); font-size: 0.84em; line-height: 1.5; }
+.markdown-body blockquote {
+  padding: 0.2em 1em;
+  border-left: 3px solid var(--accent);
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 0 6px 6px 0;
+}
+.markdown-body table { border-collapse: collapse; display: block; overflow: auto; }
+.markdown-body th, .markdown-body td { padding: 6px 12px; border: 1px solid var(--glass-border); }
+.markdown-body th { background: rgba(255, 255, 255, 0.06); text-align: left; }
+.markdown-body tr:nth-child(2n) td { background: rgba(255, 255, 255, 0.02); }
+.markdown-body img { max-width: 100%; border-radius: 8px; }
+.markdown-body hr { height: 1px; border: 0; background: var(--glass-border); margin: 1.6em 0; }
+.markdown-body input[type="checkbox"] { margin-right: 0.4em; accent-color: var(--accent); }
+#editor .cm-editor { height: 100%; }
+#editor .cm-scroller,
+#editor .cm-vim-panel,
+#editor .cm-vim-panel input { font-family: var(--code-font) !important; }
+#editor .cm-editor.cm-focused { outline: none; }
+#editor .cm-scroller::-webkit-scrollbar { width: 10px; height: 10px; }
+#editor .cm-scroller::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 5px; }
+
+#editor-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+body.has-file #editor-empty { display: none; }
+.empty-mark {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: rgba(243, 245, 251, 0.18);
+}
+.empty-hints { display: grid; gap: 8px; }
+.empty-hints div { display: flex; align-items: center; gap: 8px; }
+.empty-hints span { width: 150px; text-align: right; }
+kbd {
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-border);
+  color: var(--text);
+}
+
+/* The status line under the editor: quiet, like Cursor's, with the Neovim mode on the left. */
+#editor-status {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--ui-font);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--glass-border);
+}
+#editor-status .seg { display: flex; align-items: center; gap: 6px; padding: 0 9px; white-space: nowrap; }
+#editor-status .seg.file { color: var(--text); }
+#editor-status .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; }
+#editor-status .spacer { flex: 1 1 auto; }
+#editor-status .seg.branch:has(#ed-branch:empty) { display: none; }
+body.image-file #editor-status .text-only, body.image-file #mode { display: none; }
+#ed-modified { color: var(--accent); }
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.mode .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mode-colour, var(--text-dim));
+  transition: background 120ms;
+}
+
+/* ---------- picture viewer ---------- */
+
+#image-view {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 24px;
+}
+#editor-wrap.view-image #editor { display: none; }
+#editor-wrap.view-image #image-view { display: flex; }
+#image-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  /* A soft checkerboard shows where a picture is see-through. */
+  background-color: rgba(255, 255, 255, 0.04);
+  background-image: linear-gradient(45deg, rgba(255,255,255,.06) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.06) 75%),
+    linear-gradient(45deg, rgba(255,255,255,.06) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.06) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+#image-img.actual { max-width: none; max-height: none; }
+
+/* ---------- terminal panel header ---------- */
+
+body.ide #panel { background: rgba(var(--base-rgb), 0.45); }
+body.ide #sidebar { background: rgba(var(--base-rgb), 0.55); }
+
+#panel-head {
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+#panel-head .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; color: var(--accent); letter-spacing: 0; }
+body.ide .pane { inset: 2px 6px 6px 14px; }
+
+/* ---------- toast (short messages, e.g. "Saved") ---------- */
+
+#toast {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translate(-50%, 8px);
+  padding: 7px 14px;
+  border-radius: 9px;
+  background: rgba(var(--base-rgb), 0.95);
+  border: 1px solid var(--glass-border);
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms, transform 160ms;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.pane {
+  position: absolute;
+  inset: 12px 6px 8px 16px;
+  display: none;
+}
+.pane.active { display: block; }
+
+/* Let the glass show through the terminal. */
+.xterm .xterm-viewport,
+.xterm .xterm-screen {
+  background-color: transparent !important;
+}
+
+/* Slim scrollbar. */
+.xterm .xterm-viewport::-webkit-scrollbar { width: 8px; }
+.xterm .xterm-viewport::-webkit-scrollbar-thumb {
+  background: rgba(243, 245, 251, 0.15);
+  border-radius: 4px;
+}
+
+/* ---------- status bar ---------- */
+
+#statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 26px;
+  padding: 0 14px;
+  border-top: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+#statusbar .item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#statusbar .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; color: var(--accent); }
+#statusbar .spacer { flex: 1 1 auto; }
+#status-folder { overflow: hidden; text-overflow: ellipsis; }
+

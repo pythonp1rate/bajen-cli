@@ -1,0 +1,42 @@
+{
+  "name": "claude snow day",
+  "credit": "Scene and colours from the Clawd Snow Day Claude Code theme by ClaudeFolio (MIT licence). Clawd is Anthropic's mascot; this is an unofficial fan theme.",
+  "backdrop": "clawd-snow-day",
+  "accent": "#ee8059",
+  "window": {
+    "skyTop": "#0c1229",
+    "skyBottom": "#1c2547",
+    "glass": "rgba(10, 16, 38, 0.6)",
+    "glassBorder": "rgba(243, 245, 251, 0.10)"
+  },
+  "snow": {
+    "enabled": true,
+    "color": "#dfe6fa",
+    "amount": 90
+  },
+  "subtitleColor": "#98a2bf",
+  "terminal": {
+    "foreground": "#f3f5fb",
+    "background": "#00000000",
+    "cursor": "#ee8059",
+    "cursorAccent": "#0c1229",
+    "selectionBackground": "#2c3766",
+    "selectionForeground": "#f3f5fb",
+    "black": "#1c2547",
+    "red": "#ff6b7a",
+    "green": "#6fdcb0",
+    "yellow": "#ffd06b",
+    "blue": "#6da7ec",
+    "magenta": "#a096eb",
+    "cyan": "#8fd3e8",
+    "white": "#cdd3e6",
+    "brightBlack": "#98a2bf",
+    "brightRed": "#ff8a96",
+    "brightGreen": "#8fe8c4",
+    "brightYellow": "#ffdd8f",
+    "brightBlue": "#9aa8ff",
+    "brightMagenta": "#e87ba4",
+    "brightCyan": "#b5e6f2",
+    "brightWhite": "#f3f5fb"
+  }
+}

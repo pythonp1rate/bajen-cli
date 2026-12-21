@@ -1,0 +1,46 @@
+# BAJEN
+
+My own terminal app: a big block-letter logo, an animated snow-day scene behind the glass, tabs,
+and an IDE mode that mixes Cursor (file explorer, editor tabs, Markdown preview, terminal panel)
+with Neovim's keys (normal and insert mode, `:w`, `:q`). Every colour comes from the theme.
+
+![BAJEN in IDE mode](docs/screenshots/ide.png)
+
+| Terminal | Tabs | Markdown preview |
+|---|---|---|
+| ![](docs/screenshots/terminal.png) | ![](docs/screenshots/tabs.png) | ![](docs/screenshots/markdown.png) |
+
+Built with Electron, xterm.js, node-pty and CodeMirror 6. Linux only for now.
+
+## Run it
+
+```bash
+cd app
+npm install
+node node_modules/electron/install.js
+npx electron-rebuild -f -w node-pty
+npm run build-editor
+npm start
+```
+
+Then, from the `bajen-cli` folder, link the launcher so `bajen` works from any terminal:
+
+```bash
+ln -s "$PWD/bin/bajen" ~/.local/bin/bajen
+```
+
+All the details (keys, settings, logos, themes) are in [docs/HOW-TO.md](docs/HOW-TO.md).
+
+## What's where
+
+| Folder | What's in it |
+|---|---|
+| `bin/` | the `bajen` command |
+| `app/` | the app: `config.json` (settings), `themes/`, and the code in `src/` |
+| `logos/` | the logo in use (`logo.txt`), the original (`og-logo.txt`), drafts and the fatten tool |
+| `docs/` | the how-to and screenshots |
+
+## Credits
+
+The Clawd Snow Day scene is translated from the Clawd Snow Day theme by ClaudeFolio (MIT licence).
+Clawd is Anthropic's mascot; this is an unofficial fan project, not made by or affiliated with Anthropic.

@@ -1,0 +1,5 @@
+# Big downloaded pieces: npm install brings them back (see HOW-TO.md)
+node_modules/
+# Leftovers from running or testing
+*.log
+.DS_Store
