@@ -39,8 +39,10 @@ All the details (keys, settings, logos, themes) are in [docs/HOW-TO.md](docs/HOW
 | `app/` | the app: `config.json` (settings), `themes/`, and the code in `src/` |
 | `logos/` | the logo in use (`logo.txt`), the original (`og-logo.txt`), drafts and the fatten tool |
 | `docs/` | the how-to and screenshots |
+| `licenses/` | licences of things BAJEN borrows |
 
 ## Credits
 
-The Clawd Snow Day scene is translated from the Clawd Snow Day theme by ClaudeFolio (MIT licence).
+The snow-day scene is translated from the Clawd Snow Day theme by ClaudeFolio, under the MIT licence
+(full text in [licenses/clawd-snow-day-MIT.txt](licenses/clawd-snow-day-MIT.txt)).
 Clawd is Anthropic's mascot; this is an unofficial fan project, not made by or affiliated with Anthropic.

@@ -88,7 +88,7 @@ Don't delete the file `logo.txt` points to, or the shortcut will point at nothin
 
 ## Saving it in git and putting it on GitHub
 
-Everything for BAJEN is in one folder: **`~/bajen-cli`** (the full path is `/home/mads/bajen-cli`). That folder is the repo.
+Everything for BAJEN is in one folder: **`~/bajen-cli`** (in your home folder). That folder is the repo.
 It's outside `~/dotfiles`, so it gets its own repository. `.gitignore` already leaves out the big downloaded
 folder (`app/node_modules`, about 400 MB), so the repo itself is only about 2 MB.
 
@@ -178,6 +178,7 @@ the program running, which tab you're on, and the theme.
 | Ctrl+Page Down / Ctrl+Page Up | Next / previous tab |
 | Ctrl+1 … Ctrl+9 | Go to tab 1 … 9 |
 | Select text with the mouse | Copies it |
+| Ctrl+click a link | Opens it in your web browser (Firefox) |
 | Ctrl+Shift+C | Copy |
 | Ctrl+Shift+V | Paste |
 | Ctrl+Shift+N | New BAJEN window |

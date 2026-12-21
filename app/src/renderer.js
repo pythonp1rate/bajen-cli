@@ -126,7 +126,14 @@
     });
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
-    term.loadAddon(new WebLinksAddon.WebLinksAddon());
+    // Links open in your web browser (Firefox) with Ctrl+click, like in VS Code and Cursor.
+    // A plain click does nothing, so you can still select text in a link.
+    const openLink = (event, uri) => {
+      if (event.ctrlKey && /^https?:\/\//i.test(uri)) window.bajen.openExternal(uri);
+    };
+    term.loadAddon(new WebLinksAddon.WebLinksAddon(openLink));
+    // Programs like gh, glow and ls can also print "hidden" links (link text that points somewhere): same rule.
+    term.options.linkHandler = { activate: openLink, allowNonHttpProtocols: false };
     term.loadAddon(new Unicode11Addon.Unicode11Addon());
     term.unicode.activeVersion = '11';
     return { term, fit };
