@@ -158,6 +158,18 @@ mascot; it's an unofficial fan theme. It runs at most 30 frames a second and pau
 
 Close BAJEN by typing `exit` or closing the window.
 
+To open it already split in two (see "Split view" below):
+
+```bash
+bajen --split
+```
+
+```bash
+bajen --split down
+```
+
+The first opens two terminals side by side, the second one above the other. `bajen --help` lists these.
+
 (The `bajen` command is the file `~/bajen-cli/bin/bajen`; `~/.local/bin/bajen` points to it, and Super+B runs it.
 Your Bluetooth panel moved from Super+B to **Super+Shift+B**.)
 
@@ -173,7 +185,8 @@ the program running, which tab you're on, and the theme.
 | Keys | What it does |
 |---|---|
 | Ctrl+Shift+T, the **+** button, or double-click empty tab-bar space | New tab |
-| Ctrl+Shift+W, the **×** on a tab, or middle-click a tab | Close tab (closing the last one closes the window) |
+| Ctrl+Shift+W | Close the pane you're in (or the tab, if it isn't split). Closing the last one closes the window |
+| the **×** on a tab, or middle-click a tab | Close the whole tab |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+Page Down / Ctrl+Page Up | Next / previous tab |
 | Ctrl+1 … Ctrl+9 | Go to tab 1 … 9 |
@@ -185,7 +198,36 @@ the program running, which tab you're on, and the theme.
 | Ctrl + `=` / Ctrl + `-` | Bigger / smaller text (all tabs) |
 | Ctrl+0 | Text size back to normal |
 
-Typing `exit` in a tab closes that tab.
+Typing `exit` in a tab closes that tab (in a split tab: just that pane).
+
+## Split view
+
+A tab can show several terminals at once, each with its own fish, opened in the same folder as the one you split.
+The one you're typing in is bright; the others are dimmed a little. The status bar then says, for example, `pane 2 of 3`.
+
+| Keys | What it does |
+|---|---|
+| Ctrl+Shift+D, or the split button next to **+** | Split side by side |
+| Ctrl+Shift+S, or Shift+click the split button | Split one above the other |
+| Ctrl+Shift+← → ↑ ↓, or click a pane | Move to the pane on that side |
+| Ctrl+Shift+W, or type `exit` | Close the pane you're in |
+
+You can split again inside a split, for example side by side and then the right half top and bottom.
+If a pane is too small to split, BAJEN says so.
+
+To have every new BAJEN window start split, set `"split"` in `config.json` to `"right"` (side by side)
+or `"down"` (one above the other). `"off"` is no split. `bajen --split …` wins over this setting for that window,
+and `bajen --split off` opens one without a split.
+
+## Drag and drop pictures
+
+Drag a PNG or JPEG picture from your file manager into BAJEN:
+
+- **onto a terminal:** its full path is typed in there, ready to use in a command (spaces get a `\` in front so it still works).
+  Drop several and you get all their paths.
+- **onto the editor in IDE mode:** the picture opens in the picture viewer.
+
+While you drag, a dashed line shows where it will land. Other kinds of files are left out, and BAJEN tells you so.
 
 ## IDE mode (a mix of Cursor and Neovim)
 
@@ -317,5 +359,5 @@ cd ~/bajen-cli/app && npm run rebuild
 ## What comes next
 
 - Quick-open a file by name (like Cursor's Ctrl+P), search across files, new / rename / delete files from the explorer.
-- Split panes, dragging tabs to reorder them, more themes, and anything else you come up with.
+- Dragging the line between split panes to resize them, dragging tabs to reorder them, more themes, and anything else you come up with.
 - Afterwards: clean up the old kitty and fish files (duplicates, broken commands, unused add-ons).

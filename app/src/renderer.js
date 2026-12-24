@@ -101,12 +101,15 @@
     return text;
   }
 
-  // ---------- tabs ----------
+  // ---------- tabs and split panes ----------
+  // Each tab holds one or more terminals ("panes"). Split a tab with Ctrl+Shift+D (side by side)
+  // or Ctrl+Shift+S (one above the other); every pane runs its own fish.
   const tabsEl = document.getElementById('tabs');
   const terminalsEl = document.getElementById('terminals');
-  const tabs = []; // { id, term, fit, el, box, webgl, title }
+  const tabs = []; // { number, el, box, panes: [pane], pane: the pane you're typing in }
   let active = null;
   let nextNumber = 1;
+  let nextPane = 1;
   let fontSize = config.fontSize;
 
   function makeTerminal() {
@@ -139,36 +142,16 @@
     return { term, fit };
   }
 
-  function newTab({ showLogo = false } = {}) {
-    const id = `tab-${Date.now()}-${nextNumber}`;
-    const number = nextNumber++;
+  // A new pane: its box goes into the page first (a terminal must be visible while it starts,
+  // or it measures itself as zero size), then the terminal and its shell start inside it.
+  function makePane(tab, placeIt, startFrom, { showLogo = false } = {}) {
+    const id = `term-${Date.now()}-${nextPane++}`;
     const { term, fit } = makeTerminal();
-
-    const box = document.createElement('div');
-    box.className = 'pane';
-    terminalsEl.appendChild(box);
-
     const el = document.createElement('div');
-    el.className = 'tab';
-    el.innerHTML = '<span class="icon">\uf120</span><span class="title"></span><button class="close" title="Close tab (Ctrl+Shift+W)">×</button>';
-    el.querySelector('.title').textContent = `Terminal ${number}`;
-    el.addEventListener('mousedown', (e) => {
-      if (e.button === 1) { e.preventDefault(); closeTab(tab); } // middle click closes
-    });
-    el.addEventListener('click', (e) => {
-      if (e.target.classList.contains('close')) closeTab(tab);
-      else activate(tab);
-    });
-    tabsEl.appendChild(el);
-
-    const tab = { id, number, term, fit, el, box, webgl: null };
-    tabs.push(tab);
-
-    // The terminal must be visible while it starts, or it measures itself as zero size.
-    for (const t of tabs) t.box.classList.remove('active');
-    box.classList.add('active');
-    term.open(box);
-    const startFrom = active ? active.id : null; // a new tab opens in the same folder as the one you're in
+    el.className = 'term';
+    const pane = { id, term, fit, el, webgl: null, tab };
+    placeIt(el);
+    term.open(el);
     fit.fit();
     if (showLogo) term.write(logoText());
 
@@ -179,11 +162,159 @@
         if (text) window.bajen.copy(text);
       });
     }
-    term.attachCustomKeyEventHandler((e) => handleKeys(e, tab));
+    term.attachCustomKeyEventHandler((e) => handleKeys(e, pane));
+    // Clicking a pane (or moving to it with Ctrl+Shift+arrows) makes it the one you type in.
+    el.addEventListener('focusin', () => {
+      if (tab.pane === pane) return;
+      tab.pane = pane;
+      markFocused(tab);
+      refreshStatus();
+    });
     window.bajen.start(id, term.cols, term.rows, startFrom);
+    return pane;
+  }
+
+  // Only the tab you look at draws on the graphics card; the others rest.
+  function drawFast(pane) {
+    if (pane.webgl) return;
+    try {
+      pane.webgl = new WebglAddon.WebglAddon();
+      pane.webgl.onContextLoss(() => { pane.webgl.dispose(); pane.webgl = null; });
+      pane.term.loadAddon(pane.webgl);
+    } catch {
+      pane.webgl = null; // normal drawing still works
+    }
+  }
+  function rest(pane) {
+    if (pane.webgl) pane.webgl.dispose();
+    pane.webgl = null;
+  }
+
+  // The pane you type in stays bright; the others dim a little so you can tell which one it is.
+  function markFocused(tab) {
+    const split = tab.panes.length > 1;
+    tab.box.classList.toggle('is-split', split);
+    for (const p of tab.panes) p.el.classList.toggle('focused', split && p === tab.pane);
+  }
+
+  function newTab({ showLogo = false } = {}) {
+    const number = nextNumber++;
+
+    const box = document.createElement('div');
+    box.className = 'pane';
+    terminalsEl.appendChild(box);
+
+    const el = document.createElement('div');
+    el.className = 'tab';
+    el.innerHTML = '<span class="icon">\uf120</span><span class="title"></span><button class="close" title="Close tab">×</button>';
+    el.querySelector('.title').textContent = `Terminal ${number}`;
+    el.addEventListener('mousedown', (e) => {
+      if (e.button === 1) { e.preventDefault(); closeTab(tab); } // middle click closes
+    });
+    el.addEventListener('click', (e) => {
+      if (e.target.classList.contains('close')) closeTab(tab);
+      else activate(tab);
+    });
+    tabsEl.appendChild(el);
+
+    // tab.id and tab.term always mean the pane you're typing in, so the status bar, the IDE
+    // and the tab title follow whichever pane you clicked last.
+    const tab = {
+      number, el, box, panes: [], pane: null,
+      get id() { return this.pane.id; },
+      get term() { return this.pane.term; },
+    };
+    tabs.push(tab);
+
+    for (const t of tabs) t.box.classList.remove('active');
+    box.classList.add('active');
+    const startFrom = active ? active.id : null; // a new tab opens in the same folder as the one you're in
+    const pane = makePane(tab, (paneEl) => box.appendChild(paneEl), startFrom, { showLogo });
+    tab.panes.push(pane);
+    tab.pane = pane;
 
     activate(tab);
     return tab;
+  }
+
+  // Split the pane you're in: "right" puts the new one beside it, "down" underneath it.
+  // The new pane opens in the same folder.
+  function splitPane(direction) {
+    if (!active) return;
+    const tab = active;
+    const old = tab.pane;
+    const across = direction !== 'down';
+    if (across ? old.term.cols < 40 : old.term.rows < 10) {
+      toast('Not enough room to split this pane');
+      return;
+    }
+    const flow = across ? 'row' : 'column';
+    const place = (paneEl) => {
+      const parent = old.el.parentElement;
+      let group = parent;
+      if (!(parent.classList.contains('split') && parent.dataset.flow === flow)) {
+        group = document.createElement('div');
+        group.className = `split ${flow}`;
+        group.dataset.flow = flow;
+        parent.replaceChild(group, old.el);
+        group.appendChild(old.el);
+      }
+      group.insertBefore(paneEl, old.el.nextSibling);
+      fitTab(tab); // the old pane is smaller now
+    };
+    const pane = makePane(tab, place, old.id);
+    tab.panes.splice(tab.panes.indexOf(old) + 1, 0, pane);
+    tab.pane = pane;
+    drawFast(pane);
+    markFocused(tab);
+    fitTab(tab);
+    for (const p of tab.panes) p.term.refresh(0, p.term.rows - 1);
+    pane.term.focus();
+    refreshStatus();
+  }
+
+  // Close one pane. The last pane closes the whole tab.
+  function closePane(pane) {
+    const tab = pane.tab;
+    if (!tab.panes.includes(pane)) return;
+    if (tab.panes.length === 1) { closeTab(tab); return; }
+    window.bajen.close(pane.id);
+    rest(pane);
+    pane.term.dispose();
+    const group = pane.el.parentElement;
+    pane.el.remove();
+    // A group left with one pane isn't a split any more: put that pane back in its place.
+    if (group.classList.contains('split') && group.children.length === 1) {
+      group.parentElement.replaceChild(group.firstElementChild, group);
+    }
+    const index = tab.panes.indexOf(pane);
+    tab.panes.splice(index, 1);
+    if (tab.pane === pane) tab.pane = tab.panes[Math.max(0, index - 1)];
+    markFocused(tab);
+    if (tab === active) {
+      fitTab(tab);
+      tab.pane.term.focus();
+    }
+    refreshStatus();
+  }
+
+  // Ctrl+Shift+arrow: move to the pane on that side.
+  function moveFocus(dx, dy) {
+    const tab = active;
+    if (!tab || tab.panes.length < 2) return;
+    const r = tab.pane.el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bestDistance = Infinity;
+    for (const p of tab.panes) {
+      if (p === tab.pane) continue;
+      const q = p.el.getBoundingClientRect();
+      const ox = q.left + q.width / 2 - cx, oy = q.top + q.height / 2 - cy;
+      if (dx && (Math.sign(ox) !== dx || q.bottom <= r.top || q.top >= r.bottom)) continue;
+      if (dy && (Math.sign(oy) !== dy || q.right <= r.left || q.left >= r.right)) continue;
+      const distance = Math.abs(ox) + Math.abs(oy);
+      if (distance < bestDistance) { best = p; bestDistance = distance; }
+    }
+    if (best) best.term.focus();
   }
 
   function activate(tab) {
@@ -191,25 +322,15 @@
       tab.term.focus();
       return;
     }
-    // Only the tab you look at draws on the graphics card; the others rest.
-    if (active && active.webgl) {
-      active.webgl.dispose();
-      active.webgl = null;
-    }
+    if (active) for (const p of active.panes) rest(p);
     for (const t of tabs) {
       t.el.classList.toggle('active', t === tab);
       t.box.classList.toggle('active', t === tab);
     }
     active = tab;
-    try {
-      tab.webgl = new WebglAddon.WebglAddon();
-      tab.webgl.onContextLoss(() => { tab.webgl.dispose(); tab.webgl = null; });
-      tab.term.loadAddon(tab.webgl);
-    } catch {
-      tab.webgl = null; // normal drawing still works
-    }
+    for (const p of tab.panes) drawFast(p);
     fitActive();
-    tab.term.refresh(0, tab.term.rows - 1);
+    for (const p of tab.panes) p.term.refresh(0, p.term.rows - 1);
     tab.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     tab.term.focus();
     refreshStatus();
@@ -218,9 +339,12 @@
   function closeTab(tab) {
     const index = tabs.indexOf(tab);
     if (index === -1) return;
-    window.bajen.close(tab.id);
-    if (tab.webgl) tab.webgl.dispose();
-    tab.term.dispose();
+    for (const p of tab.panes) {
+      window.bajen.close(p.id);
+      rest(p);
+      p.term.dispose();
+    }
+    tab.panes = [];
     tab.el.remove();
     tab.box.remove();
     tabs.splice(index, 1);
@@ -242,24 +366,34 @@
     activate(tabs[index]);
   }
 
+  function fitTab(tab) {
+    for (const p of tab.panes) {
+      p.fit.fit();
+      window.bajen.resize(p.id, p.term.cols, p.term.rows);
+    }
+  }
   function fitActive() {
-    if (!active) return;
-    active.fit.fit();
-    window.bajen.resize(active.id, active.term.cols, active.term.rows);
+    if (active) fitTab(active);
   }
   new ResizeObserver(fitActive).observe(terminalsEl);
 
+  const findPane = (id) => {
+    for (const t of tabs) for (const p of t.panes) if (p.id === id) return p;
+    return null;
+  };
   window.bajen.onData((id, data) => {
-    const tab = tabs.find((t) => t.id === id);
-    if (tab) tab.term.write(data);
+    const pane = findPane(id);
+    if (pane) pane.term.write(data);
   });
-  // When you type "exit" (or the shell ends), its tab closes.
+  // When you type "exit" (or the shell ends), its pane closes (and the tab, if it was the last pane).
   window.bajen.onExit((id) => {
-    const tab = tabs.find((t) => t.id === id);
-    if (tab) closeTab(tab);
+    const pane = findPane(id);
+    if (pane) closePane(pane);
   });
 
   document.getElementById('new-tab').addEventListener('click', () => newTab());
+  // The split button: a click splits side by side, Shift+click one above the other.
+  document.getElementById('split-pane').addEventListener('click', (e) => splitPane(e.shiftKey ? 'down' : 'right'));
   document.getElementById('tabbar').addEventListener('dblclick', (e) => {
     if (e.target.id === 'tabbar' || e.target.id === 'tabs') newTab(); // double-click empty space
   });
@@ -276,8 +410,9 @@
   }
 
   async function refreshStatus() {
-    document.getElementById('status-tabs').textContent =
-      active ? `tab ${tabs.indexOf(active) + 1} of ${tabs.length}` : '';
+    document.getElementById('status-tabs').textContent = !active ? ''
+      : `tab ${tabs.indexOf(active) + 1} of ${tabs.length}`
+        + (active.panes.length > 1 ? ` · pane ${active.panes.indexOf(active.pane) + 1} of ${active.panes.length}` : '');
     for (const tab of tabs) {
       const info = await window.bajen.info(tab.id);
       if (!info) continue;
@@ -326,7 +461,12 @@
     const key = e.key.toLowerCase();
     if (e.shiftKey) {
       if (key === 't') return () => newTab();
-      if (key === 'w') return () => active && closeTab(active);
+      if (key === 'w') return () => active && closePane(active.pane); // the pane you're in (the tab, if it's the only one)
+      if (key === 'd') return () => splitPane('right');
+      if (key === 's') return () => splitPane('down');
+      // Ctrl+Shift+arrows move between panes, but only when the tab is split (otherwise the shell gets them).
+      const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+      if (arrows[key] && active && active.panes.length > 1) return () => moveFocus(...arrows[key]);
       if (key === 'n') return () => window.bajen.newWindow();
       if (key === 'e') return () => toggleIde();
       if (key === 'b') return () => document.body.classList.contains('ide') && toggleSidebar();
@@ -929,12 +1069,69 @@
     fitActive();
   });
 
+  // ---------- drag and drop pictures (PNG and JPEG) ----------
+  // Drop a picture on a terminal: its path is typed in there, ready for a command (like kitty does).
+  // Drop it on the editor in IDE mode: it opens in the picture viewer.
+  const PICTURE = /\.(png|jpe?g)$/i;
+  // Spaces and odd characters get a \ in front, so the path works in fish, bash and zsh.
+  const shellSafe = (p) => p.replace(/([^\w/.\-~+,@%:])/g, '\\$1');
+
+  function dropPictures(paths, target) {
+    const pictures = paths.filter((p) => PICTURE.test(p));
+    if (!pictures.length) {
+      toast('Only PNG and JPEG pictures can be dropped here');
+      return;
+    }
+    if (pictures.length < paths.length) toast('Left out the files that aren\'t PNG or JPEG');
+    const editorArea = document.getElementById('editor-area');
+    if (document.body.classList.contains('ide') && target && editorArea.contains(target)) {
+      (async () => { for (const p of pictures) await openFile(p); })();
+      return;
+    }
+    const termEl = target && target.closest && target.closest('.term');
+    const pane = (active && active.panes.find((p) => p.el === termEl)) || (active && active.pane);
+    if (!pane) return;
+    window.bajen.input(pane.id, pictures.map(shellSafe).join(' ') + ' ');
+    pane.term.focus();
+  }
+
+  // While something is dragged over the window, outline the place it would land.
+  let dropMark = null;
+  function markDrop(el) {
+    if (dropMark === el) return;
+    if (dropMark) dropMark.classList.remove('drop-here');
+    dropMark = el;
+    if (el) el.classList.add('drop-here');
+  }
+  const dropSpot = (target) => (document.body.classList.contains('ide') && document.getElementById('editor-area').contains(target)
+    ? document.getElementById('editor-wrap')
+    : target.closest && target.closest('.term'));
+  window.addEventListener('dragover', (e) => {
+    e.preventDefault(); // without this the window would try to open the file itself
+    const hasFiles = e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    e.dataTransfer.dropEffect = hasFiles && dropSpot(e.target) ? 'copy' : 'none';
+    markDrop(hasFiles ? dropSpot(e.target) || null : null);
+  });
+  window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) markDrop(null); });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    markDrop(null);
+    const files = [...(e.dataTransfer ? e.dataTransfer.files : [])];
+    const paths = files.map((f) => window.bajen.pathOf(f)).filter(Boolean);
+    if (paths.length && dropSpot(e.target)) dropPictures(paths, e.target);
+  });
+
   // ---------- start ----------
   const first = newTab({ showLogo: true });
+  const firstId = first.id;
+  // Start split if asked: "bajen --split" (or "--split down"), or "split" in config.json.
+  // The launch option wins over the setting; "off" means no split.
+  const startSplit = new URLSearchParams(location.search).get('split') || config.split || 'off';
+  if (startSplit === 'right' || startSplit === 'down') splitPane(startSplit);
 
   // Test helpers only: open extra tabs, and type something into the first tab.
   for (let i = 1; i < testTabs; i++) setTimeout(() => newTab(), 600 * i);
-  if (testInput) setTimeout(() => window.bajen.input(first.id, testInput), 4000);
+  if (testInput) setTimeout(() => window.bajen.input(firstId, testInput), 4000);
   if (testSwitchTo) setTimeout(() => activate(tabs[testSwitchTo - 1]), 5500);
   if (testIde) {
     setTimeout(async () => {
@@ -949,6 +1146,9 @@
       else if (testAction === 'new-folder') newItem(true);
       else if (testAction.startsWith('view:')) setView(testAction.slice(5));
       else if (testAction === 'hide-panel') togglePanel();
+      else if (testAction.startsWith('drop:')) dropPictures(testAction.slice(5).split('+'), active.pane.el);
+      else if (testAction.startsWith('drop-editor:')) dropPictures(testAction.slice(12).split('+'), document.getElementById('editor'));
+      else if (testAction.startsWith('split:')) testAction.slice(6).split('+').forEach((d) => splitPane(d));
       else if (testAction.startsWith('rename:')) {
         const row = [...treeEl.querySelectorAll('.node')].find((r) => r.bajenNode && r.bajenNode.entry.name === testAction.slice(7));
         if (row) renameItem(row.bajenNode);

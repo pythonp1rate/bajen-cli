@@ -40,6 +40,16 @@ function loadSettings() {
   };
 }
 
+// "bajen --split" starts the first window split side by side, "bajen --split down" one above the other,
+// and "bajen --split off" not split (even if config.json says so). "--split=down" works too.
+function splitFromLaunch(argv) {
+  const i = argv.findIndex((a) => a === '--split' || a.startsWith('--split='));
+  if (i === -1) return null;
+  const value = argv[i].includes('=') ? argv[i].split('=')[1] : argv[i + 1];
+  return ['right', 'down', 'off'].includes(value) ? value : 'right';
+}
+let launchSplit = splitFromLaunch(process.argv);
+
 function findShell(wanted) {
   const candidates = [wanted, process.env.SHELL, '/usr/bin/fish', '/bin/bash'];
   for (const c of candidates) {
@@ -239,7 +249,10 @@ function createWindow() {
     },
   });
 
-  win.loadFile(path.join(__dirname, 'index.html'));
+  // Only the first window uses the launch option; Ctrl+Shift+N windows follow config.json.
+  const split = launchSplit;
+  launchSplit = null;
+  win.loadFile(path.join(__dirname, 'index.html'), split ? { query: { split } } : {});
   // Web links (from the terminal or a Markdown preview) open in your normal browser, never inside BAJEN.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);

@@ -1,6 +1,6 @@
 // The safe bridge between the window (renderer.js) and the main part (main.js).
 // Every terminal call names its tab, so each tab talks to its own shell.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('bajen', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -22,4 +22,6 @@ contextBridge.exposeInMainWorld('bajen', {
   paste: () => ipcRenderer.invoke('clipboard:read'),
   newWindow: () => ipcRenderer.send('window:new'),
   closeWindow: () => ipcRenderer.send('window:close'),
+  // Where a file dragged into the window lives on disk (for drag and drop).
+  pathOf: (file) => webUtils.getPathForFile(file),
 });

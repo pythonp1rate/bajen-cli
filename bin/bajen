@@ -12,6 +12,21 @@ if [ ! -x "$ELECTRON" ]; then
     exit 1
 fi
 
+case "$1" in
+    -h|--help)
+        cat <<'EOF'
+bajen               open BAJEN
+bajen --split       open it split in two, side by side
+bajen --split down  open it split in two, one above the other
+bajen --split off   open it not split (even if config.json says "split")
+
+Inside BAJEN: Ctrl+Shift+D splits side by side, Ctrl+Shift+S one above the other,
+Ctrl+Shift+arrows move between panes, Ctrl+Shift+W closes the pane you're in.
+EOF
+        exit 0
+        ;;
+esac
+
 cd "$APP" || exit 1
 
 # Test helper (BAJEN_SNAPSHOT): stay attached so the test can wait for it.

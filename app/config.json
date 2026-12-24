@@ -23,6 +23,7 @@
   "lineHeight": 1.15,
   "copyOnSelect": true,
   "animatedBackground": true,
+  "split": "off",
   "editor": {
     "vimKeys": true,
     "relativeLineNumbers": false,
