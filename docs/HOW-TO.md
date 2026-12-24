@@ -240,13 +240,16 @@ and the same key switches back:
   and hotkeys, so everything you do in Neovim works here too. Only the look is BAJEN's:
   - The file tabs follow Neovim: `:e`, `:bdelete`, Telescope and so on open and close tabs as well.
   - `:w` or **Ctrl+S** saves. `:bdelete`, or the **×** on the tab, closes one file.
+  - Stay on a line for a moment and faint text after it shows **who last changed it, when, and the commit message**
+    (in folders with git). `:Gitsigns toggle_current_line_blame` turns it off or on until you quit Neovim.
+    `Space` `g` `g` opens Lazygit, a full git view.
   - `:q` in the last window quits Neovim and closes all its tabs. Click a file to start it again.
   - An unsaved file shows a **●** on its tab and **[+]** in the status line.
   - Tab size and other settings come from your Neovim config. The colours, the plain line numbers (1, 2, 3) and the
     hidden Neovim tabs and status line come from BAJEN (`app/src/nvim-look.lua`), and only apply inside BAJEN.
 - **Status line** under the editor, quiet like Cursor's: the Neovim mode with a small dot (grey NORMAL,
   accent-coloured INSERT), the git branch, the file, then line and column, indent, and the language.
-- **Every colour comes from the BAJEN theme** (its accent and its 16 terminal colours), so the code, explorer icons
+- **Every colour comes from the BAJEN theme** (its accent, its 16 terminal colours and its `code` colours), so the code, explorer icons
   and Markdown preview all change with the theme.
 - **Pictures** (png, jpg, gif, webp, svg, …) open in a picture viewer instead of the editor. The status line shows
   their size in pixels. Click the picture to flip between "fit to the window" and real size.
@@ -292,6 +295,7 @@ There are no editor settings in `config.json`: apart from its look, the editor f
 bajen-cli/app/
 ├── config.json          ← your settings: theme, logo and its colours, shell, font, text size, animation on/off
 ├── themes/
+│   ├── ayu-mirage.json       ← in use now: the same colours as Ayu Mirage in Cursor, with the snow scene behind
 │   └── clawd-snow-day.json   ← colours, glass, which animated scene to play
 ├── src/
 │   ├── main.js          ← opens the window and runs fish behind the scenes
@@ -323,12 +327,15 @@ Inside BAJEN, fish skips the fastfetch picture, because that's only set up for k
     which way the stripes run (`"rows"`, `"columns"` or `"diagonal"`), `stripeWidth` how thick they are, and
     `shadow` the colour of the thin lines.
   - `shadow`: the colour of the thin lines around the letters, now deep forest green `#24502c`.
+- **Switch theme:** set `"theme"` in `config.json` to `"ayu-mirage"` (the colours from Cursor) or `"clawd-snow-day"`
+  (the first BAJEN colours), then reopen BAJEN.
 - **Turn the animation off:** set `"animatedBackground": false` in `config.json`. You then get plain falling snow.
-  To turn that off too, set `"enabled": false` under `"snow"` in `themes/clawd-snow-day.json`.
-- **See the scene more or less clearly:** in `themes/clawd-snow-day.json`, change the last number of `"glass"`
-  (now `0.6`). Lower shows more of the scene, higher makes the text easier to read.
-- **A new theme:** copy `themes/clawd-snow-day.json` to a new name, change the colours,
-  then put that name (without `.json`) in `"theme"` in `config.json`.
+  To turn that off too, set `"enabled": false` under `"snow"` in your theme's file in `themes/`.
+- **See the scene more or less clearly:** in your theme's file in `themes/`, change the last number of `"glass"`
+  (`0.8` in Ayu Mirage, `0.6` in Snow Day). Lower shows more of the scene, higher makes the text easier to read.
+- **A new theme:** copy `themes/ayu-mirage.json` to a new name, change the colours,
+  then put that name (without `.json`) in `"theme"` in `config.json`. The `code` part (colours for keywords, text, numbers and so on) and `logoColor`
+  can be left out: BAJEN then uses the terminal colours.
 
 ## If it won't start after a fresh install
 

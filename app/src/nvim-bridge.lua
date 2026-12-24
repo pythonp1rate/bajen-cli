@@ -33,7 +33,7 @@ local function is_file(buf)
 end
 
 local function report()
-  if look then look.bars() end
+  if look then look.bars(); look.blame() end
   local buf = vim.api.nvim_get_current_buf()
   local files = {}
   for _, b in ipairs(vim.api.nvim_list_bufs()) do

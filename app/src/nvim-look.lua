@@ -1,5 +1,5 @@
 -- Makes the Neovim inside BAJEN look like the rest of BAJEN: see-through, with every colour taken from the
--- BAJEN theme (its accent and its 16 terminal colours). nvim-bridge.lua runs this after your own config has
+-- BAJEN theme (its accent, its 16 terminal colours and, if it has them, its "code" colours). nvim-bridge.lua runs this after your own config has
 -- loaded. It only changes this running Neovim: your config files, and Neovim anywhere else, stay the same.
 
 return function(theme)
@@ -20,11 +20,23 @@ return function(theme)
   local soft = { fg = mix(fg, 0.85) }     -- property names
   local quiet = { fg = mix(fg, 0.6) }     -- brackets, commas, operators
   local faint = { fg = mix(fg, 0.3) }     -- line numbers
-  local comment = { fg = mix(fg, 0.42), italic = true }
-  local keyword, string, number = { fg = p.magenta }, { fg = p.green }, { fg = p.yellow }
-  local func, kind, tag = { fg = p.blue }, { fg = p.cyan }, { fg = p.red }
-  local link = { fg = p.blue, underline = true }
   local heading = { fg = fg, bold = true }
+  local good, warn, bad, info = { fg = p.green }, { fg = p.yellow }, { fg = p.red }, { fg = p.blue }
+
+  -- Code: a theme can name its own colours under "code"; anything it leaves out uses the colours here.
+  local c = theme.code or {}
+  local function code(name, otherwise, extra)
+    return vim.tbl_extend('force', { fg = c[name] or otherwise }, extra or {})
+  end
+  local comment = code('comment', mix(fg, 0.42), { italic = true })
+  local keyword, string, number = code('keyword', p.magenta), code('string', p.green), code('number', p.yellow)
+  local func, kind, tag = code('function', p.blue), code('type', p.cyan), code('tag', p.red)
+  local operator, bracket, separator = code('operator', quiet.fg), code('bracket', quiet.fg), code('separator', quiet.fg)
+  local property, escape = code('property', soft.fg), code('escape', fg)
+  local key = code('key', property.fg) -- the names in JSON, YAML, TOML and CSS
+  local link = code('link', p.blue, { underline = true })
+  if c.error then bad = { fg = c.error } end
+  if c.warning then warn = { fg = c.warning } end
   local picked = { bg = mix(accent, 0.25) }
   local popup = { fg = fg, bg = sky }
   local border = { fg = mix(fg, 0.25), bg = sky }
@@ -39,9 +51,9 @@ return function(theme)
     StatusLine = quiet, StatusLineNC = faint, WinBar = quiet, WinBarNC = faint,
     TabLine = quiet, TabLineFill = {}, TabLineSel = heading,
     MatchParen = { bg = mix(fg, 0.2) }, NonText = { fg = mix(fg, 0.2) }, Whitespace = { fg = mix(fg, 0.12) },
-    SpecialKey = quiet, Conceal = quiet, Directory = func, Title = heading,
+    SpecialKey = quiet, Conceal = quiet, Directory = info, Title = heading,
     Search = picked, IncSearch = { bg = mix(accent, 0.5) }, CurSearch = { link = 'IncSearch' }, Substitute = { link = 'IncSearch' },
-    ErrorMsg = tag, WarningMsg = number, MoreMsg = func, ModeMsg = soft, Question = func, QuickFixLine = picked,
+    ErrorMsg = bad, WarningMsg = warn, MoreMsg = info, ModeMsg = soft, Question = info, QuickFixLine = picked,
 
     -- Popups
     NormalFloat = popup, FloatBorder = border, FloatTitle = { fg = accent, bg = sky, bold = true }, FloatFooter = border,
@@ -50,28 +62,37 @@ return function(theme)
 
     -- Code
     Comment = comment, String = string, Character = string, Number = number, Boolean = number, Float = number, Constant = text,
-    Identifier = text, Function = func, Statement = keyword, Keyword = keyword, Operator = quiet, Delimiter = quiet,
-    PreProc = keyword, Include = keyword, Type = kind, StorageClass = keyword, Structure = keyword, Special = quiet,
-    SpecialChar = text, Tag = tag, Underlined = link, Error = tag, Todo = { fg = accent, bold = true },
-    ['@variable'] = text, ['@variable.builtin'] = text, ['@variable.parameter'] = text, ['@variable.member'] = soft,
-    ['@property'] = soft, ['@attribute'] = soft, ['@constant'] = text, ['@constant.builtin'] = number, ['@module'] = text,
-    ['@string.escape'] = text, ['@string.regexp'] = string, ['@string.special'] = string, ['@string.special.url'] = link,
-    ['@function.builtin'] = func, ['@function.macro'] = func, ['@constructor'] = kind, ['@type.builtin'] = kind,
-    ['@keyword.operator'] = keyword, ['@operator'] = quiet, ['@punctuation'] = quiet, ['@punctuation.special'] = quiet,
-    ['@tag'] = tag, ['@tag.builtin'] = tag, ['@tag.attribute'] = soft, ['@tag.delimiter'] = quiet, ['@constructor.lua'] = quiet,
-    ['@markup.heading'] = heading, ['@markup.strong'] = { bold = true }, ['@markup.italic'] = { italic = true },
-    ['@markup.link'] = link, ['@markup.link.label'] = func, ['@markup.link.url'] = link, ['@markup.raw'] = string,
-    ['@markup.list'] = quiet, ['@markup.quote'] = comment,
+    Identifier = text, Function = func, Statement = keyword, Keyword = keyword, Operator = operator, Delimiter = bracket,
+    PreProc = keyword, Include = keyword, Type = kind, StorageClass = keyword, Structure = keyword, Special = operator,
+    SpecialChar = escape, Tag = tag, Underlined = link, Error = bad, Todo = { fg = accent, bold = true },
+    ['@variable'] = text, ['@variable.builtin'] = code('self', fg, { italic = c.self ~= nil }),
+    ['@variable.parameter'] = code('parameter', fg), ['@variable.member'] = property,
+    ['@property'] = property, ['@property.json'] = key, ['@property.jsonc'] = key, ['@property.yaml'] = key,
+    ['@property.toml'] = key, ['@property.css'] = key, ['@property.scss'] = key, ['@attribute'] = code('decorator', soft.fg), ['@constant'] = text, ['@constant.builtin'] = number, ['@module'] = text,
+    ['@string.escape'] = escape, ['@string.regexp'] = code('escape', string.fg), ['@string.special'] = string, ['@string.special.url'] = link,
+    ['@function.builtin'] = code('builtinFunction', func.fg), ['@function.macro'] = func, ['@constructor'] = kind,
+    ['@type.builtin'] = code('builtinType', kind.fg),
+    ['@keyword.operator'] = code('operator', keyword.fg), ['@operator'] = operator, ['@punctuation'] = bracket,
+    ['@punctuation.delimiter'] = separator, ['@punctuation.special'] = c.keyword and keyword or quiet,
+    ['@tag'] = tag, ['@tag.builtin'] = tag, ['@tag.attribute'] = code('attribute', soft.fg),
+    ['@tag.delimiter'] = code('tagBracket', quiet.fg), ['@constructor.lua'] = bracket,
+    ['@markup.heading'] = code('heading', fg, { bold = true }), ['@markup.strong'] = code('bold', nil, { bold = true }),
+    ['@markup.italic'] = code('bold', nil, { italic = true }),
+    ['@markup.link'] = link, ['@markup.link.label'] = code('link', func.fg), ['@markup.link.url'] = link,
+    ['@markup.raw'] = code('inlineCode', string.fg), ['@markup.list'] = code('bullet', quiet.fg),
+    ['@markup.quote'] = code('quote', comment.fg, { italic = true }),
     ['@lsp.type.variable'] = {}, -- the language server only says "a variable": keep the finer colours above
 
     -- Errors, warnings and git changes
-    DiagnosticError = tag, DiagnosticWarn = number, DiagnosticInfo = func, DiagnosticHint = kind, DiagnosticOk = string,
-    DiagnosticUnderlineError = { undercurl = true, sp = p.red }, DiagnosticUnderlineWarn = { undercurl = true, sp = p.yellow },
+    DiagnosticError = bad, DiagnosticWarn = warn, DiagnosticInfo = info, DiagnosticHint = { fg = p.cyan }, DiagnosticOk = good,
+    DiagnosticUnderlineError = { undercurl = true, sp = bad.fg }, DiagnosticUnderlineWarn = { undercurl = true, sp = warn.fg },
     DiagnosticUnderlineInfo = { undercurl = true, sp = p.blue }, DiagnosticUnderlineHint = { undercurl = true, sp = p.cyan },
     DiagnosticUnnecessary = {},
-    Added = string, Changed = func, Removed = tag,
+    Added = code('added', p.green), Changed = code('changed', p.blue), Removed = code('removed', p.red),
     DiffAdd = { bg = mix(p.green, 0.18) }, DiffChange = { bg = mix(p.blue, 0.15) }, DiffDelete = { bg = mix(p.red, 0.18) },
     DiffText = { bg = mix(p.blue, 0.35) },
+
+    GitSignsCurrentLineBlame = { fg = mix(fg, 0.35), italic = true },
 
     -- The thin lines that show indentation
     SnacksIndent = { fg = mix(fg, 0.08) }, SnacksIndentScope = { fg = mix(fg, 0.22) },
@@ -118,6 +139,22 @@ return function(theme)
     end
     if vim.o.laststatus ~= 0 then vim.o.laststatus = 0 end
     if vim.o.showtabline ~= 1 then vim.o.showtabline = 1 end
+  end
+
+  -- Faint text after the line you're on: who last changed it, when, and the commit message (like GitLens).
+  -- Your gitsigns plugin draws it. If your own config already turns it on, your version is kept.
+  local blame_on = false
+  function look.blame()
+    local gitsigns = package.loaded.gitsigns
+    if blame_on or type(gitsigns) ~= 'table' then return end
+    blame_on = true
+    pcall(function()
+      local config = require('gitsigns.config').config
+      if config.current_line_blame then return end
+      config.current_line_blame_opts.delay = 400 -- milliseconds after you stop moving
+      config.current_line_blame_formatter = '   <author>, <author_time:%R> · <summary>'
+      gitsigns.toggle_current_line_blame(true)
+    end)
   end
 
   return look
