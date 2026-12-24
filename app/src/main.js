@@ -6,6 +6,7 @@ const { app, BrowserWindow, ipcMain, clipboard, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const net = require('net');
 const pty = require('node-pty');
 
 const APP_DIR = path.join(__dirname, '..');
@@ -64,17 +65,19 @@ function findShell(wanted) {
 
 const terminals = new Map(); // tab id -> { proc, win }
 
-function startShell(win, id, cols, rows, cwd) {
-  const { config } = loadSettings();
-  const shell = findShell(config.shell);
-
+function terminalEnv() {
   const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'bajen' };
   // Things only kitty understands: don't let the shell think it's inside kitty.
   delete env.KITTY_WINDOW_ID;
   delete env.KITTY_PID;
+  return env;
+}
 
+function startShell(win, id, cols, rows, cwd) {
+  const { config } = loadSettings();
+  const shell = findShell(config.shell);
   const startIn = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
-  const proc = pty.spawn(shell, [], { name: 'xterm-256color', cols, rows, cwd: startIn, env });
+  const proc = pty.spawn(shell, [], { name: 'xterm-256color', cols, rows, cwd: startIn, env: terminalEnv() });
 
   proc.onData((data) => {
     if (!win.isDestroyed()) win.webContents.send('term:data', { id, data });
@@ -86,6 +89,79 @@ function startShell(win, id, cols, rows, cwd) {
 
   terminals.set(id, { proc, win });
 }
+
+// ---------- Neovim (the editor in IDE mode) ----------
+// It's your own Neovim with your own config, in a terminal like any other. The extras are nvim-bridge.lua,
+// which talks to BAJEN over a private socket so the file tabs and status line follow along, and
+// nvim-look.lua, which gives it BAJEN's colours.
+
+function findNvim() {
+  const folders = [...(process.env.PATH || '').split(':'), path.join(os.homedir(), '.local/bin'), '/usr/local/bin', '/usr/bin'];
+  return folders.filter(Boolean).map((f) => path.join(f, 'nvim')).find((f) => {
+    try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; }
+  });
+}
+
+ipcMain.handle('nvim:start', async (event, { id, cols, rows, cwd, file }) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const nvim = findNvim();
+  if (!nvim) return { error: "Neovim isn't installed (BAJEN can't find nvim)" };
+  try {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'bajen-')); // only you can open it
+    const socket = path.join(folder, 'nvim.sock');
+    const t = { proc: null, win, connection: null, waiting: [] };
+
+    const server = net.createServer((connection) => {
+      if (t.connection) { connection.destroy(); return; }
+      t.connection = connection;
+      connection.setEncoding('utf8');
+      connection.on('error', () => {});
+      let rest = '';
+      connection.on('data', (data) => {
+        const lines = (rest + data).split('\n');
+        rest = lines.pop();
+        for (const line of lines) {
+          if (!win.isDestroyed()) win.webContents.send('nvim:message', { id, message: JSON.parse(line) });
+        }
+      });
+      for (const line of t.waiting) connection.write(line);
+      t.waiting = [];
+    });
+    await new Promise((resolve, reject) => server.once('error', reject).listen(socket, resolve));
+
+    t.cleanUp = () => {
+      if (t.connection) t.connection.destroy();
+      server.close();
+      fs.rmSync(folder, { recursive: true, force: true });
+    };
+
+    const env = { ...terminalEnv(), BAJEN_SOCKET: socket, BAJEN_BRIDGE: path.join(__dirname, 'nvim-bridge.lua'),
+      BAJEN_THEME: JSON.stringify(loadSettings().theme) }; // for nvim-look.lua
+    const args = ['--cmd', 'lua dofile(vim.env.BAJEN_BRIDGE)', ...(file ? ['--', file] : [])];
+    const startIn = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
+    t.proc = pty.spawn(nvim, args, { name: 'xterm-256color', cols, rows, cwd: startIn, env });
+    t.proc.onData((data) => {
+      if (!win.isDestroyed()) win.webContents.send('term:data', { id, data });
+    });
+    t.proc.onExit(() => {
+      terminals.delete(id);
+      t.cleanUp();
+      if (!win.isDestroyed()) win.webContents.send('term:exit', { id });
+    });
+    terminals.set(id, t);
+    return { ok: true };
+  } catch (err) {
+    return { error: `Neovim didn't start: ${err.message}` };
+  }
+});
+
+ipcMain.on('nvim:send', (_event, { id, message }) => {
+  const t = terminals.get(id);
+  if (!t || !t.waiting) return;
+  const line = JSON.stringify(message) + '\n';
+  if (t.connection) t.connection.write(line);
+  else t.waiting.push(line);
+});
 
 // The folder a tab's shell is in right now (Linux keeps it at /proc/<pid>/cwd).
 function folderOf(id) {
@@ -129,11 +205,14 @@ ipcMain.on('term:resize', (_event, { id, cols, rows }) => {
   if (t && cols > 0 && rows > 0) t.proc.resize(cols, rows);
 });
 
-ipcMain.on('term:close', (_event, { id }) => {
+function endTerminal(id) {
   const t = terminals.get(id);
-  if (t) t.proc.kill();
+  if (!t) return;
+  t.proc.kill();
+  if (t.cleanUp) t.cleanUp();
   terminals.delete(id);
-});
+}
+ipcMain.on('term:close', (_event, { id }) => endTerminal(id));
 
 // ---------- files (for the IDE mode: the sidebar and the editor) ----------
 
@@ -158,22 +237,13 @@ ipcMain.handle('fs:list', (_event, { dir }) => {
   }
 });
 
-// Read a file for the editor. Refuses pictures and other non-text files, and very large ones.
-ipcMain.handle('fs:read', (_event, { file }) => {
+// Check a file before the editor opens it. Refuses pictures and other non-text files, and very large ones.
+ipcMain.handle('fs:check', (_event, { file }) => {
   try {
     const stat = fs.statSync(file);
     if (stat.size > 5 * 1024 * 1024) return { error: 'This file is over 5 MB, too big to open here.' };
     const buf = fs.readFileSync(file);
     if (buf.subarray(0, 8000).includes(0)) return { error: "This isn't a text file, so it can't be opened in the editor." };
-    return { text: buf.toString('utf8') };
-  } catch (err) {
-    return { error: err.message };
-  }
-});
-
-ipcMain.handle('fs:write', (_event, { file, text }) => {
-  try {
-    fs.writeFileSync(file, text, 'utf8');
     return { ok: true };
   } catch (err) {
     return { error: err.message };
@@ -265,10 +335,7 @@ function createWindow() {
 
   win.on('closed', () => {
     for (const [id, t] of terminals) {
-      if (t.win === win) {
-        t.proc.kill();
-        terminals.delete(id);
-      }
+      if (t.win === win) endTerminal(id);
     }
   });
 

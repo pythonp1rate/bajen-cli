@@ -23,10 +23,5 @@
   "lineHeight": 1.15,
   "copyOnSelect": true,
   "animatedBackground": true,
-  "split": "off",
-  "editor": {
-    "vimKeys": true,
-    "relativeLineNumbers": false,
-    "tabSize": 4
-  }
+  "split": "off"
 }

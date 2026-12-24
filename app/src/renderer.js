@@ -112,7 +112,7 @@
   let nextPane = 1;
   let fontSize = config.fontSize;
 
-  function makeTerminal() {
+  function makeTerminal(options = {}) {
     const term = new Terminal({
       fontFamily: `"${config.fontFamily}", monospace`,
       fontSize,
@@ -126,6 +126,7 @@
       customGlyphs: false,
       scrollback: 10000,
       theme: theme.terminal,
+      ...options,
     });
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
@@ -174,6 +175,34 @@
     return pane;
   }
 
+  // Works around a bug in xterm's WebGL drawing: dim and italic text on the normal see-through background
+  // gets a solid black box behind it. xterm stores "dim" in the same number as the background colour, so it
+  // thinks the text has a background of its own. Here those boxes are shrunk to nothing; real background
+  // colours and inverse text are left alone. This uses xterm's private parts, so if an xterm update renames
+  // them, the fix switches itself off (the boxes come back, nothing else breaks).
+  // It also makes the line you're on in Neovim see-through: nvim-look.lua gives it the ACTIVE_LINE colour
+  // (3.5% text colour over the sky colour), and here that is drawn as 3.5% text colour over the real scene.
+  const ACTIVE_LINE = parseInt(mix(theme.window.skyTop, theme.terminal.foreground, 0.035).slice(1), 16);
+  const ACTIVE_LINE_DRAWN = hexRgb(theme.terminal.foreground).split(', ').map((v) => v / 255);
+  function fixDimBoxes(webgl) {
+    const holder = webgl._renderer && webgl._renderer._rectangleRenderer;
+    const proto = holder && holder.value && Object.getPrototypeOf(holder.value);
+    if (!proto || proto.dimBoxesFixed || typeof proto._updateRectangle !== 'function') return;
+    const INVERSE = 0x4000000;
+    const COLOUR_KIND = 0x3000000; // 0 = the default background
+    const original = proto._updateRectangle;
+    proto._updateRectangle = function (vertices, offset, fg, bg, ...rest) {
+      original.call(this, vertices, offset, fg, bg, ...rest);
+      if (!(fg & INVERSE) && !(bg & COLOUR_KIND)) {
+        vertices.attributes[offset + 2] = 0; // width
+        vertices.attributes[offset + 3] = 0; // height
+      } else if (!(fg & INVERSE) && (bg & COLOUR_KIND) === COLOUR_KIND && (bg & 0xffffff) === ACTIVE_LINE) {
+        vertices.attributes.set([...ACTIVE_LINE_DRAWN, 0.035], offset + 4); // red, green, blue, alpha
+      }
+    };
+    proto.dimBoxesFixed = true;
+  }
+
   // Only the tab you look at draws on the graphics card; the others rest.
   function drawFast(pane) {
     if (pane.webgl) return;
@@ -181,6 +210,7 @@
       pane.webgl = new WebglAddon.WebglAddon();
       pane.webgl.onContextLoss(() => { pane.webgl.dispose(); pane.webgl = null; });
       pane.term.loadAddon(pane.webgl);
+      fixDimBoxes(pane.webgl);
     } catch {
       pane.webgl = null; // normal drawing still works
     }
@@ -382,11 +412,13 @@
     return null;
   };
   window.bajen.onData((id, data) => {
+    if (editor && editor.owns(id)) { editor.write(data); return; }
     const pane = findPane(id);
     if (pane) pane.term.write(data);
   });
   // When you type "exit" (or the shell ends), its pane closes (and the tab, if it was the last pane).
   window.bajen.onExit((id) => {
+    if (editor && editor.stopped(id)) return;
     const pane = findPane(id);
     if (pane) closePane(pane);
   });
@@ -470,6 +502,7 @@
       if (key === 'n') return () => window.bajen.newWindow();
       if (key === 'e') return () => toggleIde();
       if (key === 'b') return () => document.body.classList.contains('ide') && toggleSidebar();
+      if (key === 'j') return () => document.body.classList.contains('ide') && togglePanel();
       // In a Markdown file, Ctrl+Shift+V flips between the text and the preview (like Cursor).
       // Anywhere else it stays "paste" for the terminal.
       if (key === 'v' && inEditorArea() && currentFile() && currentFile().kind === 'text' && isMarkdown(currentFile().path)) {
@@ -479,7 +512,8 @@
       return null;
     }
     if (key === 'tab') return () => step(1);
-    if (key === 'j' && document.body.classList.contains('ide')) return () => togglePanel();
+    // Neovim gets its own Ctrl+J while you're in it (Ctrl+Shift+J works everywhere).
+    if (key === 'j' && document.body.classList.contains('ide') && !(editor && editor.hasFocus())) return () => togglePanel();
     if (key === 'pagedown') return () => step(1);
     if (key === 'pageup') return () => step(-1);
     if (/^[1-9]$/.test(key)) return () => { const t = tabs[Number(key) - 1]; if (t) activate(t); };
@@ -782,50 +816,166 @@
     document.getElementById('editor-status').style.setProperty('--mode-colour', colour);
   }
 
-  const LANGUAGE_NAMES = { javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', json: 'JSON', css: 'CSS',
-    html: 'HTML', markdown: 'Markdown', lua: 'Lua', shell: 'Shell', toml: 'TOML', yaml: 'YAML', rust: 'Rust', go: 'Go', text: 'Plain Text' };
+  const LANGUAGE_NAMES = { javascript: 'JavaScript', javascriptreact: 'JavaScript', typescript: 'TypeScript', typescriptreact: 'TypeScript',
+    python: 'Python', json: 'JSON', jsonc: 'JSON', css: 'CSS', html: 'HTML', markdown: 'Markdown', lua: 'Lua', sh: 'Shell', fish: 'Fish',
+    toml: 'TOML', yaml: 'YAML', rust: 'Rust', go: 'Go', sql: 'SQL' };
+
+  // The editor is your own Neovim, running in a terminal inside #editor. nvim-bridge.lua (inside Neovim)
+  // reports which files are open, the mode and the cursor; BAJEN's file tabs and status line follow that.
+  // It starts when you open the first file, and again after you quit it (:q).
+  const MODES = { i: 'INSERT', R: 'REPLACE', v: 'VISUAL', V: 'V-LINE', '\x16': 'V-BLOCK', s: 'SELECT', S: 'S-LINE', '\x13': 'S-BLOCK', c: 'COMMAND', t: 'TERMINAL', r: 'PROMPT', '!': 'SHELL' };
+  function createEditor() {
+    const parent = document.getElementById('editor');
+    let pane = null;       // { id, term, fit, el, webgl }
+    let current = null;    // the file Neovim shows
+    let modified = new Set();
+    let text = { path: null, text: '' }; // the Markdown file being edited, for the preview
+    let last = null;       // Neovim's last report
+    let seq = 0;           // number of the last thing we asked Neovim to do
+
+    function ask(type, more) {
+      if (!pane) return;
+      const message = { type, seq: ++seq, ...more };
+      if (pane.waiting) pane.waiting.push(message); // still starting
+      else window.bajen.nvimSend(pane.id, message);
+    }
+
+    function fit() {
+      if (!pane || !parent.clientWidth || !parent.clientHeight) return; // hidden right now
+      pane.fit.fit();
+      window.bajen.resize(pane.id, pane.term.cols, pane.term.rows);
+    }
+    new ResizeObserver(fit).observe(parent);
+
+    async function start(file) {
+      wrapEl.classList.remove('view-image', 'view-preview'); // a terminal must be visible while it starts
+      const { term, fit: fitAddon } = makeTerminal({
+        lineHeight: config.lineHeight * 1.05, // a little more air between lines of code
+        theme: { ...theme.terminal, cursor: mix(theme.window.skyTop, theme.terminal.foreground, 0.55) }, // a soft cursor
+      });
+      const el = document.createElement('div');
+      el.className = 'nvim-term';
+      parent.appendChild(el);
+      const mine = pane = { id: `nvim-${Date.now()}`, term, fit: fitAddon, el, webgl: null, waiting: [] };
+      seq = 0;
+      term.open(el);
+      fitAddon.fit();
+      drawFast(mine);
+      term.onData((data) => window.bajen.input(mine.id, data));
+      term.attachCustomKeyEventHandler((e) => handleKeys(e, mine));
+      const res = await window.bajen.nvimStart(mine.id, term.cols, term.rows, ideRoot, file);
+      if (res.error) { toast(res.error); stopped(mine.id); return; }
+      for (const message of mine.waiting) window.bajen.nvimSend(mine.id, message);
+      mine.waiting = null;
+      fit();
+    }
+
+    function open(file) {
+      current = file;
+      if (pane) ask('open', { path: file });
+      else start(file);
+      if (pane) pane.term.focus();
+    }
+
+    function onMessage(id, m) {
+      if (!pane || id !== pane.id) return;
+      if (m.type === 'error') { toast(m.text); return; }
+      if (m.type === 'text') {
+        text = m;
+        if (m.path === shownPath) schedulePreview();
+        return;
+      }
+      if (m.seq < seq) return; // from before the last thing we asked: already out of date
+      last = m;
+      const files = Array.isArray(m.files) ? m.files : [];
+      modified = new Set(files.filter((f) => f.modified).map((f) => f.path));
+      const moved = m.current && m.current !== current;
+      if (m.current) current = m.current;
+      if (!files.some((f) => f.path === current)) current = null;
+      syncTabs(files.map((f) => f.path), moved);
+      showState();
+    }
+
+    // The status line: mode, cursor, indent and language.
+    function showState() {
+      const f = currentFile();
+      if (!last || !f || f.kind === 'image') return;
+      setMode(MODES[last.mode[0]] || 'NORMAL');
+      document.getElementById('ed-position').textContent = `Ln ${last.line}, Col ${last.col}`;
+      document.getElementById('ed-indent').textContent = `${last.tabs ? 'Tab size' : 'Spaces'}: ${last.indent}`;
+      document.getElementById('ed-language').textContent = LANGUAGE_NAMES[last.language] || (last.language || 'Plain Text');
+    }
+
+    // Neovim ended (:q, or it couldn't start).
+    function stopped(id) {
+      if (!pane || pane.id !== id) return false;
+      rest(pane);
+      pane.term.dispose();
+      pane.el.remove();
+      pane = null; current = null; last = null; modified = new Set();
+      syncTabs([], false);
+      return true;
+    }
+
+    window.bajen.onNvim(onMessage);
+    return {
+      open, stopped, showState,
+      owns: (id) => !!pane && pane.id === id,
+      write: (data) => pane.term.write(data),
+      close: (file) => { modified.delete(file); if (current === file) current = null; ask('close', { path: file }); },
+      isModified: (file) => modified.has(file),
+      renamePath: (from, to) => {
+        const move = (p) => (p === from || p.startsWith(from + '/') ? to + p.slice(from.length) : p);
+        if (current) current = move(current);
+        modified = new Set([...modified].map(move));
+        if (text.path) text.path = move(text.path);
+        ask('rename', { from, to });
+      },
+      cd: (folder) => ask('cd', { path: folder }),
+      text: (file) => (text.path === file ? text.text : ''),
+      setFontSize: (px) => { if (pane) { pane.term.options.fontSize = px; fit(); } },
+      focus: () => pane && pane.term.focus(),
+      hasFocus: () => parent.contains(document.activeElement),
+      get current() { return current; },
+    };
+  }
 
   function ensureEditor() {
-    if (editor) return editor;
-    const ed = config.editor || {};
-    editor = window.BajenEditor.createEditor(document.getElementById('editor'), {
-      colours: {
-        foreground: theme.terminal.foreground,
-        background: theme.window.skyTop,
-        surface: theme.window.skyTop,
-        palette: theme.terminal,
-        accent: theme.accent || theme.terminal.cursor,
-        muted: theme.subtitleColor,
-        selection: theme.terminal.selectionBackground,
-        border: theme.window.glassBorder,
-        fontFamily: `"${config.fontFamily}", monospace`,
-        fontSize,
-      },
-      vimKeys: ed.vimKeys !== false,
-      relative: ed.relativeLineNumbers === true,
-      tabSize: ed.tabSize || 4,
-      onSave: async (file, text) => {
-        const res = await window.bajen.writeFile(file, text);
-        if (res.error) { toast(`Couldn't save: ${res.error}`); return false; }
-        toast(`Saved ${file.split('/').pop()}`);
-        return true;
-      },
-      onClose: (file) => closeFile(file),
-      onChange: (file, modified) => {
-        const f = openFiles.find((o) => o.path === file);
-        if (f) f.el.classList.toggle('modified', modified);
-        if (file === editor.current) document.getElementById('ed-modified').textContent = modified ? ' [+]' : '';
-      },
-      onMode: setMode,
-      onText: (file) => { if (file === editor.current) schedulePreview(); },
-      onCursor: ({ line, col, lines, language }) => {
-        if (currentFile() && currentFile().kind === 'image') return;
-        document.getElementById('ed-position').textContent = `Ln ${line}, Col ${col}`;
-        document.getElementById('ed-language').textContent = LANGUAGE_NAMES[language] || language.toUpperCase();
-      },
-    });
-    document.getElementById('ed-indent').textContent = `Spaces: ${ed.tabSize || 4}`;
+    if (!editor) editor = createEditor();
     return editor;
+  }
+
+  // Make the file tabs match the files open in Neovim (you can open and close files from there too).
+  function syncTabs(paths, moved) {
+    for (const f of [...openFiles]) {
+      if (f.kind !== 'text' || paths.includes(f.path)) continue;
+      f.el.remove();
+      openFiles.splice(openFiles.indexOf(f), 1);
+    }
+    for (const p of paths) {
+      if (!openFiles.some((f) => f.path === p)) makeFileTab(p, { path: p, kind: 'text', view: 'code' });
+    }
+    for (const f of openFiles) f.el.classList.toggle('modified', f.kind === 'text' && editor.isModified(f.path));
+    const gone = shownPath && !currentFile();
+    if (editor.current && (moved || gone || !shownPath)) {
+      showFileTab(editor.current);
+      currentFile().el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else if (gone) {
+      if (openFiles.length) openFile(openFiles[openFiles.length - 1].path);
+      else nothingOpen();
+    } else if (shownPath) {
+      document.getElementById('ed-modified').textContent = editor.isModified(shownPath) ? ' [+]' : '';
+    }
+  }
+
+  function nothingOpen() {
+    shownPath = null;
+    document.body.classList.remove('has-file');
+    applyView();
+    document.getElementById('ed-file').textContent = '';
+    document.getElementById('ed-modified').textContent = '';
+    setMode('NORMAL');
+    if (active) active.term.focus();
   }
 
   // ---------- which file is showing (text or picture) ----------
@@ -849,7 +999,7 @@
     el.className = 'etab';
     const name = file.split('/').pop();
     const [glyph, tint] = iconFor(name, false);
-    el.innerHTML = '<span class="ficon"></span><span class="ename"></span><button class="eclose" title="Close (:q)">×</button>';
+    el.innerHTML = '<span class="ficon"></span><span class="ename"></span><button class="eclose" title="Close (:bdelete)">×</button>';
     el.querySelector('.ficon').textContent = glyph;
     el.querySelector('.ficon').style.color = tint;
     el.querySelector('.ename').textContent = name;
@@ -872,15 +1022,16 @@
         f = { path: file, kind: 'image', view: 'image' };
         makeFileTab(file, f);
       } else {
-        const res = await window.bajen.readFile(file);
+        const res = await window.bajen.checkFile(file);
         if (res.error) { toast(res.error); return; }
         f = { path: file, kind: 'text', view: 'code' };
         makeFileTab(file, f);
-        ed.open(file, res.text);
+        ed.open(file);
       }
     } else if (f.kind === 'text') {
       ed.open(file);
     }
+    if (!openFiles.includes(f)) return; // Neovim couldn't start
     showFileTab(file);
     f.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
@@ -899,11 +1050,7 @@
     if (openFiles.length) {
       openFile(openFiles[Math.min(index, openFiles.length - 1)].path);
     } else {
-      document.body.classList.remove('has-file');
-      applyView();
-      document.getElementById('ed-file').textContent = '';
-      document.getElementById('ed-modified').textContent = '';
-      active && active.term.focus();
+      nothingOpen();
     }
   }
 
@@ -917,9 +1064,9 @@
         ideRoot = folder;
         expanded.clear();
         await loadTree();
+        if (editor) editor.cd(folder); // so find-files and grep in Neovim look in the same folder
       }
       ensureEditor();
-      setMode('NORMAL');
     }
     requestAnimationFrame(fitActive);
     if (on && editor && editor.current) editor.focus();
@@ -933,7 +1080,7 @@
     requestAnimationFrame(fitActive);
   }
 
-  // Ctrl+J or the terminal button hides / shows the terminal panel, like Cursor.
+  // Ctrl+J, Ctrl+Shift+J or the terminal button hides / shows the terminal panel, like Cursor.
   function togglePanel() {
     const hide = !document.body.classList.contains('no-panel');
     document.body.classList.toggle('no-panel', hide);
@@ -964,10 +1111,7 @@
     for (const b of document.querySelectorAll('#md-views button')) b.classList.toggle('on', b.dataset.view === view);
     if (image) showImage(f.path);
     else if (view !== 'code') renderPreview();
-    if (f && f.kind === 'text' && editor) {
-      const st = editor.view.state; const head = st.selection.main.head; const line = st.doc.lineAt(head);
-      document.getElementById('ed-position').textContent = `Ln ${line.number}, Col ${head - line.from + 1}`;
-    }
+    if (editor) editor.showState();
   }
 
   // Pictures open in a viewer instead of the editor. Click the picture to flip between "fit" and real size.
@@ -999,7 +1143,7 @@
     const f = currentFile();
     if (!f || !isMarkdown(f.path) || f.view === 'code') return;
     const scroll = previewEl.scrollTop;
-    previewEl.innerHTML = window.BajenEditor.renderMarkdown(editor.text(f.path), f.path);
+    previewEl.innerHTML = window.renderMarkdown(editor.text(f.path), f.path);
     previewEl.scrollTop = scroll;
   }
   let previewTimer = null;

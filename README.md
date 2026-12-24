@@ -2,7 +2,7 @@
 
 My own terminal app: a big block-letter logo, an animated snow-day scene behind the glass, tabs,
 and an IDE mode that mixes Cursor (file explorer, editor tabs, Markdown preview, terminal panel)
-with Neovim's keys (normal and insert mode, `:w`, `:q`). Every colour comes from the theme.
+with your own Neovim as the editor, config and plugins included, in BAJEN's colours.
 
 ![BAJEN in IDE mode](docs/screenshots/ide.png)
 
@@ -10,7 +10,7 @@ with Neovim's keys (normal and insert mode, `:w`, `:q`). Every colour comes from
 |---|---|---|
 | ![](docs/screenshots/terminal.png) | ![](docs/screenshots/tabs.png) | ![](docs/screenshots/markdown.png) |
 
-Built with Electron, xterm.js, node-pty and CodeMirror 6. Linux only for now.
+Built with Electron, xterm.js, node-pty and Neovim (`nvim` must be installed for IDE mode). Linux only for now.
 
 ## Run it
 
@@ -19,7 +19,6 @@ cd app
 npm install
 node node_modules/electron/install.js
 npx electron-rebuild -f -w node-pty
-npm run build-editor
 npm start
 ```
 

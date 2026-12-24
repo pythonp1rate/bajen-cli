@@ -236,17 +236,18 @@ and the same key switches back:
 
 - **Explorer** on the left (like Cursor): the folder your terminal is in. Click a folder to open or close it,
   and click a file to open it. The ⟳ button refreshes the list. Hidden files (starting with `.`) are shown faded.
-- **Editor** in the middle, with a tab per open file and coloured code. It uses **Neovim's keys**:
-  - It starts in **NORMAL** mode (moving around): `h j k l`, `w`, `b`, `gg`, `G`, `/` to search, and so on.
-  - `i` (or `a`, `o`) goes to **INSERT** mode to type. **Esc** goes back to NORMAL.
-  - `v` selects (**VISUAL**), then `y` copies, `d` deletes and `p` pastes.
-  - `:w` saves, `:q` closes the file, `:wq` saves and closes. **Ctrl+S** also saves.
-  - The line numbers count from the cursor line, like Neovim's `relativenumber`.
+- **Editor** in the middle, with a tab per open file. It's **your own Neovim** (`nvim`), with your config, plugins
+  and hotkeys, so everything you do in Neovim works here too. Only the look is BAJEN's:
+  - The file tabs follow Neovim: `:e`, `:bdelete`, Telescope and so on open and close tabs as well.
+  - `:w` or **Ctrl+S** saves. `:bdelete`, or the **×** on the tab, closes one file.
+  - `:q` in the last window quits Neovim and closes all its tabs. Click a file to start it again.
   - An unsaved file shows a **●** on its tab and **[+]** in the status line.
+  - Tab size and other settings come from your Neovim config. The colours, the plain line numbers (1, 2, 3) and the
+    hidden Neovim tabs and status line come from BAJEN (`app/src/nvim-look.lua`), and only apply inside BAJEN.
 - **Status line** under the editor, quiet like Cursor's: the Neovim mode with a small dot (grey NORMAL,
   accent-coloured INSERT), the git branch, the file, then line and column, indent, and the language.
-- **Every colour comes from the BAJEN theme** (its accent and its 16 terminal colours), so the editor,
-  explorer icons and Markdown preview change with the theme. Nothing is fixed to one theme.
+- **Every colour comes from the BAJEN theme** (its accent and its 16 terminal colours), so the code, explorer icons
+  and Markdown preview all change with the theme.
 - **Pictures** (png, jpg, gif, webp, svg, …) open in a picture viewer instead of the editor. The status line shows
   their size in pixels. Click the picture to flip between "fit to the window" and real size.
 - **Terminal panel** underneath (like Cursor): your terminal tab, still fully working.
@@ -261,7 +262,7 @@ and the same key switches back:
   preview jumps back to Code. In the preview, web links open in your browser, links to other files open them
   in BAJEN, and `#heading` links scroll to that heading. Anything in a Markdown file that could run code is stripped out.
 - **☰** shows or hides the explorer (same as Ctrl+Shift+B).
-- **>_** shows or hides the terminal panel, so the editor gets the whole height (same as **Ctrl+J**).
+- **>_** shows or hides the terminal panel, so the editor gets the whole height (same as **Ctrl+Shift+J**).
 
 **Making and renaming files in the explorer** (like Cursor):
 
@@ -279,13 +280,11 @@ and the same key switches back:
 | Ctrl+Shift+E | IDE mode on / off |
 | Ctrl+` | Jump between the editor and the terminal |
 | Ctrl+Shift+B | Show / hide the explorer |
-| Ctrl+J | Show / hide the terminal panel |
+| Ctrl+Shift+J | Show / hide the terminal panel (Ctrl+J works too, except inside Neovim, which gets that key itself) |
 | Ctrl+Shift+V | In a Markdown file: switch between text and preview |
 | Drag the thin line next to the explorer, or above the terminal | Make that part bigger or smaller |
 
-Editor settings live under `"editor"` in `config.json`. `vimKeys` turns the Neovim keys on or off
-(off means normal typing, like Cursor), `relativeLineNumbers` set to `true` counts line numbers from the cursor like Neovim (off by default),
-and `tabSize` sets how many spaces a Tab is.
+There are no editor settings in `config.json`: apart from its look, the editor follows your Neovim config (`~/.config/nvim`).
 
 ## How it's put together
 
@@ -300,8 +299,9 @@ bajen-cli/app/
 │   ├── index.html       ← the page inside the window
 │   ├── style.css        ← the glass look
 │   ├── renderer.js      ← draws the logo, the tabs, the terminals and the IDE mode
-│   ├── editor/editor-entry.js ← the code editor (Neovim keys, colours, line numbers)
-│   ├── editor.bundle.js ← the editor packed into one file (made from editor-entry.js)
+│   ├── nvim-bridge.lua  ← runs inside Neovim and tells BAJEN about open files, mode and cursor
+│   ├── nvim-look.lua    ← gives that Neovim BAJEN's colours
+│   ├── markdown.js      ← turns Markdown into the preview
 │   ├── scene.js         ← the animated Snow Day scene (drawn on the graphics card)
 │   └── snow.js          ← simple falling snow, used only if the scene can't run
 ├── package.json         ← the list of pieces the app is built from
@@ -329,14 +329,6 @@ Inside BAJEN, fish skips the fastfetch picture, because that's only set up for k
   (now `0.6`). Lower shows more of the scene, higher makes the text easier to read.
 - **A new theme:** copy `themes/clawd-snow-day.json` to a new name, change the colours,
   then put that name (without `.json`) in `"theme"` in `config.json`.
-
-## After changing the editor code
-
-If you change `src/editor/editor-entry.js`, pack it again before reopening BAJEN:
-
-```bash
-cd ~/bajen-cli/app && npm run build-editor
-```
 
 ## If it won't start after a fresh install
 

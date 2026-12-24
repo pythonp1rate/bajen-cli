@@ -41,7 +41,7 @@
                 <button data-view="preview" title="Preview only (Ctrl+Shift+V switches)"><span class="glyph">&#xf06e;</span>Preview</button>
               </div>
               <button id="act-sidebar" class="act" title="Show / hide the explorer (Ctrl+Shift+B)">&#xf0c9;</button>
-              <button id="act-panel" class="act" title="Show / hide the terminal (Ctrl+J)">&#xf120;</button>
+              <button id="act-panel" class="act" title="Show / hide the terminal (Ctrl+Shift+J)">&#xf120;</button>
             </div>
           </div>
           <div id="editor-wrap">
@@ -54,7 +54,7 @@
               <div class="empty-hints">
                 <div><span>Open a file</span><kbd>click it in the explorer</kbd></div>
                 <div><span>Save</span><kbd>:w</kbd><kbd>Ctrl+S</kbd></div>
-                <div><span>Close file</span><kbd>:q</kbd></div>
+                <div><span>Close file</span><kbd>:bdelete</kbd></div>
                 <div><span>Type text</span><kbd>i</kbd> then <kbd>Esc</kbd> when done</div>
                 <div><span>Editor ⇄ terminal</span><kbd>Ctrl+`</kbd></div>
                 <div><span>Show / hide sidebar</span><kbd>Ctrl+Shift+B</kbd></div>
@@ -96,7 +96,9 @@
   <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
   <script src="../node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
   <script src="../node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
-  <script src="editor.bundle.js"></script>
+  <script src="../node_modules/marked/lib/marked.umd.js"></script>
+  <script src="../node_modules/dompurify/dist/purify.min.js"></script>
+  <script src="markdown.js"></script>
   <script src="snow.js"></script>
   <script src="scene.js"></script>
   <script src="renderer.js"></script>

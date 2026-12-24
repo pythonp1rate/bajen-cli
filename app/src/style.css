@@ -533,13 +533,8 @@ body.md-file .segmented { display: flex; }
 .markdown-body img { max-width: 100%; border-radius: 8px; }
 .markdown-body hr { height: 1px; border: 0; background: var(--glass-border); margin: 1.6em 0; }
 .markdown-body input[type="checkbox"] { margin-right: 0.4em; accent-color: var(--accent); }
-#editor .cm-editor { height: 100%; }
-#editor .cm-scroller,
-#editor .cm-vim-panel,
-#editor .cm-vim-panel input { font-family: var(--code-font) !important; }
-#editor .cm-editor.cm-focused { outline: none; }
-#editor .cm-scroller::-webkit-scrollbar { width: 10px; height: 10px; }
-#editor .cm-scroller::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 5px; }
+/* Neovim, the editor in IDE mode. */
+.nvim-term { position: absolute; inset: 4px 6px 4px 10px; }
 
 #editor-empty {
   position: absolute;
