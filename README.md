@@ -44,4 +44,6 @@ All the details (keys, settings, logos, themes) are in [docs/HOW-TO.md](docs/HOW
 
 The snow-day scene is translated from the Clawd Snow Day theme by ClaudeFolio, under the MIT licence
 (full text in [licenses/clawd-snow-day-MIT.txt](licenses/clawd-snow-day-MIT.txt)).
+The Ayu Mirage colours come from the Ayu theme by Ike Kurghinyan, also under the MIT licence
+(full text in [licenses/ayu-MIT.txt](licenses/ayu-MIT.txt)).
 Clawd is Anthropic's mascot; this is an unofficial fan project, not made by or affiliated with Anthropic.

@@ -57,9 +57,10 @@
     const width = Math.max(...lines.map((l) => [...l].length));
     let blockAt, shadowAt;
     if (style === 'plain') {
-      // Exactly like logos/logo.txt: no extra colours, just the terminal's own text colour.
-      blockAt = () => '';
-      shadowAt = () => '';
+      // Exactly like logos/logo.txt: one colour, the theme's "logoColor" or else the normal text colour.
+      const plain = theme.logoColor ? colour(theme.logoColor) : '';
+      blockAt = () => plain;
+      shadowAt = () => plain;
     } else if (style === 'stripes') {
       const stripes = (logoColours.stripes || ['#ffffff', '#5a9e3a']).map(colour);
       const stripeWidth = logoColours.stripeWidth || 1;
