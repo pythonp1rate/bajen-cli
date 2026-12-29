@@ -3,3 +3,4 @@ node_modules/
 # Leftovers from running or testing
 *.log
 .DS_Store
+__pycache__/
