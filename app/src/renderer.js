@@ -504,6 +504,7 @@
   function handleKeys(e, tab) {
     if (e.type !== 'keydown' || !e.ctrlKey || !e.shiftKey) return true;
     const key = e.key.toLowerCase();
+    if (key === 'c' || key === 'v') e.preventDefault(); // or the browser pastes too, and you get everything twice
     if (key === 'c') {
       const text = tab.term.getSelection();
       if (text) window.bajen.copy(text);
