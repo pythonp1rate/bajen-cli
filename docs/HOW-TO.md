@@ -15,6 +15,7 @@ bajen-cli/
 │   ├── logo.txt           ← the logo in use: a shortcut that points to one of the files below
 │   ├── current-logo.txt   ← BAJEN in the fat style, in use right now
 │   ├── og-logo.txt        ← the original BAJEN logo
+│   ├── ide-logo.txt       ← MADS, shown in IDE mode while no file is open
 │   ├── drafts/            ← other names and styles to try (mads, smoothwiz, pythonp1rate, extra fat)
 │   └── tools/fatten.py    ← makes a fatter version of any logo
 └── docs/
@@ -242,14 +243,14 @@ and the same key switches back:
   - `:w` or **Ctrl+S** saves. `:bdelete`, or the **×** on the tab, closes one file.
   - Stay on a line for a moment and faint text after it shows **who last changed it, when, and the commit message**
     (in folders with git). `:Gitsigns toggle_current_line_blame` turns it off or on until you quit Neovim.
-    `Space` `g` `g` opens Lazygit, a full git view.
+    `Space` `g` `g` opens Lazygit, a full git view (open a file from the project first).
   - `:q` in the last window quits Neovim and closes all its tabs. Click a file to start it again.
   - An unsaved file shows a **●** on its tab and **[+]** in the status line.
   - Tab size and other settings come from your Neovim config. The colours, the plain line numbers (1, 2, 3) and the
     hidden Neovim tabs and status line come from BAJEN (`app/src/nvim-look.lua`), and only apply inside BAJEN.
 - **Status line** under the editor, quiet like Cursor's: the Neovim mode with a small dot (grey NORMAL,
   accent-coloured INSERT), the git branch, the file, then line and column, indent, and the language.
-- **Every colour comes from the BAJEN theme** (its accent, its 16 terminal colours and its `code` colours), so the code, explorer icons
+- **Every colour comes from the IDE view's theme**, Ayu Mirage (its accent, its 16 terminal colours and its `code` colours), so the code, explorer icons
   and Markdown preview all change with the theme.
 - **Pictures** (png, jpg, gif, webp, svg, …) open in a picture viewer instead of the editor. The status line shows
   their size in pixels. Click the picture to flip between "fit to the window" and real size.
@@ -267,6 +268,20 @@ and the same key switches back:
 - **☰** shows or hides the explorer (same as Ctrl+Shift+B).
 - **>_** shows or hides the terminal panel, so the editor gets the whole height (same as **Ctrl+Shift+J**).
 
+**The Git view** (like GitLens): click **Git** at the top of the left panel, or press **Ctrl+Shift+G**.
+
+- It shows the project of the file you have open. If you're not in a project, it lists the ones it finds: click one.
+  Click the project's name at the top to switch to another.
+- **Changes:** files changed since the last commit. The letters: **M** changed, **A** new, **D** deleted, **R** renamed,
+  **U** new and not followed by git yet, **!** conflict.
+- **Commits:** newest first. Click one to see who made it and its files; point at it for the full message and date.
+  A **↑** means it isn't pushed yet.
+- **Branches** (on this computer) and **Branches online** (as of your last fetch): click one to see its commits.
+  ✓ marks the branch you're on. **Stashes** show up if you have any.
+- Click a file to see what changed: new lines have a **+** and a solid edge, taken-away lines a **−** and a dashed edge.
+- It keeps itself up to date while it's showing, and it only looks: committing, pushing and switching branch you do in
+  the terminal or in Lazygit.
+
 **Making and renaming files in the explorer** (like Cursor):
 
 - The two small buttons at the top of the explorer make a **new file** or a **new folder**. Type the name in the
@@ -282,7 +297,8 @@ and the same key switches back:
 |---|---|
 | Ctrl+Shift+E | IDE mode on / off |
 | Ctrl+` | Jump between the editor and the terminal |
-| Ctrl+Shift+B | Show / hide the explorer |
+| Ctrl+Shift+G | Switch the left panel between Files and Git |
+| Ctrl+Shift+B | Show / hide the left panel |
 | Ctrl+Shift+J | Show / hide the terminal panel (Ctrl+J works too, except inside Neovim, which gets that key itself) |
 | Ctrl+Shift+V | In a Markdown file: switch between text and preview |
 | Drag the thin line next to the explorer, or above the terminal | Make that part bigger or smaller |
@@ -295,7 +311,7 @@ There are no editor settings in `config.json`: apart from its look, the editor f
 bajen-cli/app/
 ├── config.json          ← your settings: theme, logo and its colours, shell, font, text size, animation on/off
 ├── themes/
-│   ├── ayu-mirage.json       ← in use now: the same colours as Ayu Mirage in Cursor, with the snow scene behind
+│   ├── ayu-mirage.json       ← the IDE view: the same colours as Ayu Mirage in Cursor, with the snow scene behind
 │   └── clawd-snow-day.json   ← colours, glass, which animated scene to play
 ├── src/
 │   ├── main.js          ← opens the window and runs fish behind the scenes
@@ -305,6 +321,8 @@ bajen-cli/app/
 │   ├── renderer.js      ← draws the logo, the tabs, the terminals and the IDE mode
 │   ├── nvim-bridge.lua  ← runs inside Neovim and tells BAJEN about open files, mode and cursor
 │   ├── nvim-look.lua    ← gives that Neovim BAJEN's colours
+│   ├── git.js           ← reads git projects (only looks)
+│   ├── gitview.js       ← draws the Git view and a file's changes
 │   ├── markdown.js      ← turns Markdown into the preview
 │   ├── scene.js         ← the animated Snow Day scene (drawn on the graphics card)
 │   └── snow.js          ← simple falling snow, used only if the scene can't run
@@ -319,6 +337,7 @@ Inside BAJEN, fish skips the fastfetch picture, because that's only set up for k
 
 - **Text size or font:** edit `fontSize` or `fontFamily` in `config.json`, then reopen BAJEN.
 - **Logo:** switch `logos/logo.txt` as described above. BAJEN picks it up the next time it opens.
+- **Logo in IDE mode:** `ideLogo` in `config.json` points to it (`logos/ide-logo.txt`).
 - **Words under the logo:** edit `subtitle` in `config.json`.
 - **Logo colours:** under `logoColors` in `config.json`, `style` picks the look:
   - `"plain"` (in use now): exactly like `logos/logo.txt`, in the normal text colour.
@@ -327,14 +346,15 @@ Inside BAJEN, fish skips the fastfetch picture, because that's only set up for k
     which way the stripes run (`"rows"`, `"columns"` or `"diagonal"`), `stripeWidth` how thick they are, and
     `shadow` the colour of the thin lines.
   - `shadow`: the colour of the thin lines around the letters, now deep forest green `#24502c`.
-- **Switch theme:** set `"theme"` in `config.json` to `"ayu-mirage"` (the colours from Cursor) or `"clawd-snow-day"`
-  (the first BAJEN colours), then reopen BAJEN.
+- **Switch theme:** in `config.json`, `"theme"` is the normal view (now `"clawd-snow-day"`) and `"ideTheme"` is the
+  IDE view (now `"ayu-mirage"`, the colours from Cursor). Change either one, then reopen BAJEN.
+  Without `"ideTheme"`, both views use `"theme"`.
 - **Turn the animation off:** set `"animatedBackground": false` in `config.json`. You then get plain falling snow.
   To turn that off too, set `"enabled": false` under `"snow"` in your theme's file in `themes/`.
 - **See the scene more or less clearly:** in your theme's file in `themes/`, change the last number of `"glass"`
   (`0.8` in Ayu Mirage, `0.6` in Snow Day). Lower shows more of the scene, higher makes the text easier to read.
 - **A new theme:** copy `themes/ayu-mirage.json` to a new name, change the colours,
-  then put that name (without `.json`) in `"theme"` in `config.json`. The `code` part (colours for keywords, text, numbers and so on) and `logoColor`
+  then put that name (without `.json`) in `"theme"` or `"ideTheme"` in `config.json`. The `code` part (colours for keywords, text, numbers and so on) and `logoColor`
   can be left out: BAJEN then uses the terminal colours.
 
 ## If it won't start after a fresh install
