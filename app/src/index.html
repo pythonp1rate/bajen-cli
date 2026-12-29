@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data: file:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data: file:; img-src 'self' data: file:; worker-src 'self' file: blob:; frame-src file: chrome-extension:">
   <title>BAJEN</title>
   <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="style.css">
@@ -14,28 +14,69 @@
     <header id="tabbar">
       <div id="tabs"></div>
       <button id="new-tab" class="bar-button" title="New tab (Ctrl+Shift+T)">+</button>
-      <button id="split-pane" class="bar-button split-button" title="Split side by side (Ctrl+Shift+D) · Shift+click: one above the other (Ctrl+Shift+S)">&#xeb56;</button>
-      <button id="toggle-ide" class="bar-button ide-button" title="IDE mode: file sidebar, editor and terminal panel (Ctrl+Shift+E)">&#xf121;</button>
+      <button id="split-pane" class="bar-button split-button" title="Split (Ctrl+Shift+D)&#10;Shift+click: split down (Ctrl+Shift+S)">&#xeb56;</button>
+      <button id="toggle-ide" class="bar-button ide-button" title="BAJEN IDE (Ctrl+Shift+E)">&#xf121;</button>
       <div id="brand">BAJEN<span class="dot"> ●</span></div>
     </header>
     <div id="workspace">
+      <nav id="side-switch" aria-label="Side panel">
+        <button data-side="files" class="on" title="Files" aria-label="Files">
+          <svg viewBox="0 0 24 24"><path d="M9 6.5V5a2 2 0 0 1 2-2h5l5 5v7a2 2 0 0 1-2 2h-3M16 3v3.5A1.5 1.5 0 0 0 17.5 8H21"/><path d="M5 7.500h5l5.5 5.500V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.500a2 2 0 0 1 2-2zM10 7.500v4A1.5 1.5 0 0 0 11.5 13h4"/></svg>
+        </button>
+        <button data-side="search" title="Search in all files (Ctrl+Shift+F)" aria-label="Search">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5.5 5.5" stroke-width="2.2"/></svg>
+        </button>
+        <button data-side="git" title="Git: changes, commits and branches (Ctrl+Shift+G)" aria-label="Git">
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V3M18 9a9 9 0 0 1-9 9"/></svg>
+          <span id="git-count" class="side-count"></span>
+        </button>
+        <button data-side="docker" title="Docker containers: start, stop and logs" aria-label="Docker">
+          <svg class="filled" viewBox="0 0 24 24"><path d="M21.908 5.24101L14.909 2.40401C13.999 2.03501 13.001 2.03501 12.091 2.40401L2.092 6.45801C1.429 6.72701 1 7.36301 1 8.08001V17.138C1 17.855 1.429 18.492 2.092 18.76L9.091 21.598C9.546 21.782 10.023 21.874 10.5 21.874C10.977 21.874 11.454 21.781 11.909 21.598L21.908 17.543C22.571 17.273 23 16.638 23 15.922V6.86301C23 6.14701 22.571 5.51001 21.908 5.24101ZM5.25 18.42L2.655 17.368C2.562 17.331 2.5 17.237 2.5 17.137V8.51901L5.25 9.63401V18.42ZM9.75 20.242C9.718 20.231 9.687 20.219 9.655 20.206L6.75 19.028V10.241L9.75 11.457V20.241V20.242ZM3.746 7.40501L12.655 3.79301C13.2 3.57201 13.8 3.57201 14.344 3.79301L20.253 6.18901L10.499 10.143L3.745 7.40501H3.746ZM21.5 15.921C21.5 16.024 21.438 16.114 21.344 16.152L11.345 20.206C11.314 20.219 11.282 20.231 11.25 20.242V11.458L21.5 7.30201V15.921ZM13 17.708V12.159C13 11.955 13.123 11.772 13.312 11.696C13.641 11.563 14 11.805 14 12.159V17.708C14 17.912 13.877 18.095 13.688 18.171C13.359 18.304 13 18.062 13 17.708ZM15 16.897V11.348C15 11.144 15.123 10.961 15.312 10.885C15.641 10.752 16 10.994 16 11.348V16.897C16 17.101 15.877 17.284 15.688 17.36C15.359 17.493 15 17.251 15 16.897ZM19 15.275V9.72601C19 9.52201 19.123 9.33901 19.312 9.26301C19.641 9.13001 20 9.37201 20 9.72601V15.275C20 15.479 19.877 15.662 19.688 15.738C19.359 15.871 19 15.629 19 15.275ZM17 16.086V10.537C17 10.333 17.123 10.15 17.312 10.074C17.641 9.94101 18 10.183 18 10.537V16.086C18 16.29 17.877 16.473 17.688 16.549C17.359 16.682 17 16.44 17 16.086Z"/></svg>
+          <span id="docker-count" class="side-count"></span>
+        </button>
+        <button data-side="database" title="Postgres databases" aria-label="Database">
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.500" rx="7.500" ry="3"/><path d="M4.500 5.500v13c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3v-13M4.500 12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3"/></svg>
+        </button>
+        <button data-side="debug" class="cursor-only" title="Run and debug Python (F5)" aria-label="Run and debug">
+          <svg viewBox="0 0 24 24"><path d="M8 8.500V3.500l12.500 8.500-8 5.500"/><circle cx="7" cy="16" r="3.700"/><path d="M7 12.300v7.400M3.300 16H1.500M12.500 16h-1.800M4.300 13.400 2.800 12M9.700 13.400 11.200 12M4.300 18.600l-1.500 1.500M9.700 18.600l1.500 1.500"/></svg>
+        </button>
+        <button data-side="tests" class="cursor-only" title="Python tests" aria-label="Tests">
+          <svg viewBox="0 0 24 24"><path d="M9.500 3h5M10.500 3v6L5 18.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L13.500 9V3M7.800 14.500h8.400"/></svg>
+          <span id="tests-count" class="side-count"></span>
+        </button>
+        <button id="open-settings" title="Settings (Ctrl+,)" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M5.500 18.500l2.100-2.100M16.400 7.600l2.100-2.100"/><circle cx="12" cy="12" r="6.400"/></svg>
+        </button>
+      </nav>
       <aside id="sidebar">
-        <div id="side-switch">
-          <button data-side="files" class="on" title="The files in this folder"><span class="glyph">&#xf07b;</span>Files</button>
-          <button data-side="git" title="Changes, commits and branches (Ctrl+Shift+G)"><span class="glyph">&#xe0a0;</span>Git<span id="git-count" class="side-count"></span></button>
-          <button data-side="docker" title="Docker containers: start, stop and logs"><span class="glyph">&#xf308;</span>Docker<span id="docker-count" class="side-count"></span></button>
-        </div>
         <div class="side-head files-only">
           <span class="side-title">EXPLORER</span>
-          <span id="side-root"></span>
-          <button id="side-new-file" class="mini-button" title="New file">&#xea7f;</button>
-          <button id="side-new-folder" class="mini-button" title="New folder">&#xea80;</button>
-          <button id="side-refresh" class="mini-button" title="Refresh">&#xf021;</button>
+        </div>
+        <div id="project-row" class="files-only">
+          <button id="project-toggle" aria-expanded="true" aria-controls="tree"><span class="chev">&#x203a;</span><span id="side-root"></span></button>
+          <button id="side-new-file" class="mini-button" title="New File..." aria-label="New File">&#xea7f;</button>
+          <button id="side-new-folder" class="mini-button" title="New Folder..." aria-label="New Folder">&#xea80;</button>
+          <button id="side-refresh" class="mini-button" title="Refresh Explorer" aria-label="Refresh Explorer">&#xeb37;</button>
+          <button id="side-collapse" class="mini-button" title="Collapse Folders in Explorer" aria-label="Collapse Folders in Explorer">&#xeac5;</button>
         </div>
         <div id="tree" class="files-only"></div>
+        <div class="side-head search-only"><span class="side-title">SEARCH</span><button id="search-todo" class="mini-button" title="List everything left for later (TODO, FIXME)" aria-label="List of TODOs">&#xeab3;</button></div>
+        <div id="search-box" class="search-only"><input id="search-input" class="name-input" spellcheck="false" placeholder="Search in all files" title="Search the text in all files (Ctrl+Shift+F). Esc empties the box"></div>
+        <div id="replace-box" class="search-only">
+          <input id="replace-input" class="name-input" spellcheck="false" placeholder="Replace with" title="What to put there instead. Nothing changes until you press the button">
+          <button id="replace-all" class="mini-button" title="Replace in all files" aria-label="Replace in all files">&#xeb3c;</button>
+        </div>
+        <div id="replace-said" class="search-only"></div>
+        <div id="search-results" class="search-only"></div>
         <div class="side-head git-only">
           <button id="git-project" title="Pick a project"></button>
           <button id="git-refresh" class="mini-button" title="Refresh">&#xf021;</button>
+        </div>
+        <div id="git-commit" class="git-only">
+          <textarea id="git-message" class="name-input" rows="1" spellcheck="false"></textarea>
+          <button id="git-commit-button" class="wide-button">Commit</button>
+          <button id="git-sync" class="wide-button quiet"></button>
+          <div id="git-said"></div>
         </div>
         <div id="git-view" class="git-only"></div>
         <div class="side-head docker-only">
@@ -44,10 +85,18 @@
           <button id="docker-refresh" class="mini-button" title="Refresh">&#xf021;</button>
         </div>
         <div id="docker-view" class="docker-only"></div>
+        <div class="side-head debug-only"><span class="side-title">RUN AND DEBUG</span></div>
+        <div id="debug-view" class="debug-only"></div>
+        <div class="side-head database-only"><span class="side-title">DATABASE</span><button id="database-refresh" class="mini-button" title="Look again" aria-label="Look again">&#xeb37;</button></div>
+        <div id="database-view" class="database-only"></div>
+        <div class="side-head tests-only"><span class="side-title">TESTS</span><span id="tests-summary"></span></div>
+        <div id="tests-view" class="tests-only"></div>
       </aside>
       <div id="sidebar-resizer" class="resizer vertical"></div>
       <div id="center">
         <div id="editor-area">
+          <div id="groups">
+          <div id="group-main">
           <div id="editor-bar">
             <div id="editor-tabs"></div>
             <div id="editor-actions">
@@ -56,33 +105,58 @@
                 <button data-view="split" title="Text and preview side by side"><span class="glyph">&#xf0db;</span>Split</button>
                 <button data-view="preview" title="Preview only (Ctrl+Shift+V switches)"><span class="glyph">&#xf06e;</span>Preview</button>
               </div>
+              <button id="act-split" class="act cursor-only" title="Two files side by side (Ctrl+Shift+D)">&#xeb56;</button>
               <button id="act-sidebar" class="act" title="Show / hide the explorer (Ctrl+Shift+B)">&#xf0c9;</button>
               <button id="act-panel" class="act" title="Show / hide the terminal (Ctrl+Shift+J)">&#xf120;</button>
             </div>
           </div>
+          <nav id="breadcrumbs" aria-label="Where this file is"></nav>
           <div id="editor-wrap">
             <div id="editor"></div>
             <div id="preview-resizer" class="resizer vertical"></div>
             <article id="preview" class="markdown-body" tabindex="0"></article>
             <div id="diff-view" tabindex="0">
-              <div id="diff-head"><span id="diff-title"></span><span id="diff-about"></span><button id="diff-open">Open the file</button></div>
+              <div id="diff-head"><span id="diff-title"></span><span id="diff-about"></span><button id="diff-up" class="act cursor-only" title="The change before">&#xeaa1;</button><button id="diff-down" class="act cursor-only" title="The next change">&#xea9a;</button><button id="diff-how" class="cursor-only"></button><button id="diff-open">Open the file</button></div>
               <div id="diff-body"></div>
+              <div id="diff-sides"></div>
             </div>
+            <div id="page-view"></div>
             <div id="image-view"><img id="image-img" alt=""></div>
             <div id="editor-empty">
               <pre id="empty-logo" aria-hidden="true"></pre>
               <div class="empty-hints">
                 <div><span>Open a file</span><kbd>click it in the explorer</kbd></div>
-                <div><span>Save</span><kbd>:w</kbd><kbd>Ctrl+S</kbd></div>
-                <div><span>Close file</span><kbd>:bdelete</kbd></div>
-                <div><span>Type text</span><kbd>i</kbd> then <kbd>Esc</kbd> when done</div>
+                <div><span>Open a file by name</span><kbd>Ctrl+P</kbd></div>
+                <div><span>Everything BAJEN can do</span><kbd>Ctrl+Shift+P</kbd></div>
+                <div><span>Search in all files</span><kbd>Ctrl+Shift+F</kbd></div>
+                <div class="neovim-only"><span>Save</span><kbd>:w</kbd><kbd>Ctrl+S</kbd></div>
+                <div class="neovim-only"><span>Close file</span><kbd>:bdelete</kbd></div>
+                <div class="cursor-only"><span>Close file</span><kbd>Ctrl+W</kbd></div>
+                <div class="cursor-only"><span>Two files side by side</span><kbd>Ctrl+Shift+D</kbd></div>
+                <div class="cursor-only"><span>Run and debug Python</span><kbd>F5</kbd></div>
+                <div class="cursor-only"><span>Neovim mode</span><kbd>Ctrl+Shift+X</kbd></div>
+                <div class="neovim-only"><span>BAJEN IDE</span><kbd>Ctrl+Shift+E</kbd></div>
+                <div class="neovim-only"><span>Type text</span><kbd>i</kbd> then <kbd>Esc</kbd> when done</div>
                 <div><span>Editor ⇄ terminal</span><kbd>Ctrl+`</kbd></div>
                 <div><span>Changes, commits, branches</span><kbd>Ctrl+Shift+G</kbd></div>
                 <div><span>Show / hide sidebar</span><kbd>Ctrl+Shift+B</kbd></div>
-                <div><span>Leave IDE mode</span><kbd>Ctrl+Shift+E</kbd></div>
+                <div class="cursor-only"><span>Leave BAJEN IDE</span><kbd>Ctrl+Shift+E</kbd></div>
+                <div class="neovim-only"><span>Leave Neovim mode</span><kbd>Ctrl+Shift+X</kbd></div>
               </div>
             </div>
           </div>
+          </div>
+          <div id="split-resizer" class="resizer vertical"></div>
+          <div id="group-side">
+            <div id="side-bar">
+              <div id="side-tabs"></div>
+              <button id="side-close" class="act" title="One side again (the tabs move to the left)">&#xea76;</button>
+            </div>
+            <nav id="side-crumbs" aria-label="Where this file is"></nav>
+            <div id="side-editor"></div>
+          </div>
+          </div>
+          <div id="debug-bar" role="toolbar" aria-label="Debugging"></div>
           <div id="editor-status">
             <span id="mode" class="mode"><span class="dot"></span><span id="mode-name">NORMAL</span></span>
             <span class="seg branch"><span class="glyph">&#xe0a0;</span><span id="ed-branch"></span></span>
@@ -96,17 +170,37 @@
         </div>
         <div id="panel-resizer" class="resizer horizontal"></div>
         <div id="panel">
-          <div id="panel-head"><span class="glyph">&#xf120;</span> TERMINAL</div>
+          <div id="panel-head">
+            <button data-panel="problems" title="Errors and warnings in the open files (Ctrl+Shift+M)">PROBLEMS<span id="problems-count" class="side-count"></span></button>
+            <button data-panel="terminal" class="on" title="Terminal (Ctrl+`)">TERMINAL</button>
+          </div>
+          <section id="problems"></section>
           <section id="terminals"></section>
         </div>
       </div>
     </div>
+    <div id="quick-open">
+      <input id="quick-input" spellcheck="false" placeholder="Open a file by name">
+      <div id="quick-list"></div>
+    </div>
+    <div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+      <div id="ask-box">
+        <div id="ask-title"></div>
+        <div id="ask-text"></div>
+        <div id="ask-buttons"></div>
+      </div>
+    </div>
+    <div id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title"></div>
     <div id="toast"></div>
     <footer id="statusbar">
       <span class="item"><span class="glyph"></span><span id="status-branch">no git</span></span>
+      <button id="status-live" class="item" title="Stop the web server" hidden></button>
+      <button id="status-sync" class="item"></button>
       <span class="item"><span class="glyph"></span><span id="status-folder">~</span></span>
+      <button id="status-problems" class="item"><span class="glyph errors">&#xea87;</span><span id="status-errors">0</span><span class="glyph warnings">&#xea6c;</span><span id="status-warnings">0</span></button>
       <span class="spacer"></span>
       <span class="item"><span class="glyph"></span><span id="status-program">fish</span></span>
+      <button id="status-editor" class="item"></button>
       <span class="item" id="status-tabs">tab 1 of 1</span>
       <span class="item" id="status-theme"></span>
     </footer>
@@ -122,8 +216,22 @@
   <script src="markdown.js"></script>
   <script src="snow.js"></script>
   <script src="scene.js"></script>
+  <script src="tableview.js"></script>
+  <script src="databaseview.js"></script>
+  <script src="notebookview.js"></script>
+  <script src="pages.js"></script>
   <script src="gitview.js"></script>
   <script src="dockerview.js"></script>
+  <script src="finder.js"></script>
+  <script src="problems.js"></script>
+  <script src="tips.js"></script>
+  <script src="splitview.js"></script>
+  <script src="debugview.js"></script>
+  <script src="testview.js"></script>
+  <script src="icons.js"></script>
+  <script src="settings.js"></script>
+  <script src="codelang.js"></script>
+  <script src="codeeditor.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

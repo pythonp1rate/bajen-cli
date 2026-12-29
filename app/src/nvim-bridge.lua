@@ -1,4 +1,4 @@
--- Runs inside the Neovim that BAJEN's IDE mode starts, before your own config, and changes no config files.
+-- Runs inside the Neovim that BAJEN starts, before your own config, and changes no config files.
 -- It tells BAJEN what's going on (open files, mode, cursor) and does what BAJEN asks (open, close, rename).
 -- They talk over a private socket, one JSON message per line.
 
@@ -36,9 +36,12 @@ local function report()
   if look then look.bars(); look.blame() end
   local buf = vim.api.nvim_get_current_buf()
   local files = {}
+  local untitled = 0 -- pages with text but no file name yet
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
     if is_file(b) then
       table.insert(files, { path = vim.api.nvim_buf_get_name(b), modified = vim.bo[b].modified })
+    elseif vim.bo[b].buflisted and vim.bo[b].buftype == '' and vim.bo[b].modified and vim.api.nvim_buf_get_name(b) == '' then
+      untitled = untitled + 1
     end
   end
   local cursor = vim.api.nvim_win_get_cursor(0)
@@ -47,6 +50,7 @@ local function report()
     type = 'state',
     seq = seq,
     files = #files > 0 and files or vim.empty_dict(),
+    untitled = untitled,
     current = is_file(buf) and vim.api.nvim_buf_get_name(buf) or nil,
     mode = vim.api.nvim_get_mode().mode,
     line = cursor[1],
@@ -67,6 +71,21 @@ local function report_text()
   return ok
 end
 
+-- Errors and warnings from your language servers and linters, for BAJEN's Problems list.
+local function report_problems()
+  local items = {}
+  for _, d in ipairs(vim.diagnostic.get(nil, { severity = { min = vim.diagnostic.severity.INFO } })) do
+    if #items >= 1000 then break end
+    if d.bufnr and is_file(d.bufnr) then
+      table.insert(items, {
+        path = vim.api.nvim_buf_get_name(d.bufnr), line = d.lnum + 1, col = d.col + 1, severity = d.severity,
+        text = tostring(d.message):sub(1, 2000), source = d.source and tostring(d.source), code = d.code and tostring(d.code),
+      })
+    end
+  end
+  pcall(send, { type = 'problems', list = #items > 0 and items or vim.empty_dict() })
+end
+
 -- Many things can happen at once: report only once, right after.
 local function later(run)
   local planned = false
@@ -76,7 +95,7 @@ local function later(run)
     vim.schedule(function() planned = false; run() end)
   end
 end
-local report_soon, report_text_soon = later(report), later(report_text)
+local report_soon, report_text_soon, report_problems_soon = later(report), later(report_text), later(report_problems)
 
 -- Files open in a normal window, never on top of a file explorer, terminal or popup.
 local function go_to_file_window()
@@ -108,6 +127,17 @@ local actions = {}
 function actions.open(m)
   go_to_file_window()
   if vim.api.nvim_buf_get_name(0) ~= m.path then vim.cmd.edit(vim.fn.fnameescape(m.path)) end
+  if m.line then -- a search result: go to that line
+    local last = vim.api.nvim_buf_line_count(0)
+    vim.cmd("normal! m'") -- so Ctrl+O jumps back
+    vim.api.nvim_win_set_cursor(0, { math.min(m.line, last), math.max(0, (m.col or 1) - 1) })
+    vim.cmd('normal! zvzz')
+  end
+end
+
+-- Files you had open last time: they get a tab, and are only read once you go to them.
+function actions.add(m)
+  for _, path in ipairs(m.paths) do vim.bo[vim.fn.bufadd(path)].buflisted = true end
 end
 
 -- BAJEN has already asked about unsaved changes. Windows that show the file stay, with another file in them.
@@ -144,6 +174,26 @@ function actions.rename(m)
   end
 end
 
+-- Saves every open file with changes, the same way :w does. BAJEN gets to know how it went.
+function actions.save()
+  local failed = {}
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    if is_file(b) and vim.bo[b].modified then
+      local ok = pcall(vim.api.nvim_buf_call, b, function() vim.cmd('silent write') end)
+      if not ok or vim.bo[b].modified then table.insert(failed, vim.fs.basename(vim.api.nvim_buf_get_name(b))) end
+    end
+  end
+  send({ type = 'saved', failed = table.concat(failed, ', ') })
+end
+
+-- BAJEN changed files on disk (replace in all files): read them again. Files with unsaved changes stay as they are.
+function actions.reload()
+  local before = vim.o.autoread
+  vim.o.autoread = true
+  pcall(vim.cmd, 'silent checktime')
+  vim.o.autoread = before
+end
+
 function actions.cd(m) vim.cmd.cd(vim.fn.fnameescape(m.path)) end
 
 local function act(m)
@@ -160,12 +210,16 @@ vim.api.nvim_create_autocmd({
   'FileType', 'ModeChanged', 'CursorMoved', 'CursorMovedI', 'WinEnter',
 }, { group = group, callback = report_soon })
 vim.api.nvim_create_autocmd({ 'BufEnter', 'BufReadPost', 'TextChanged', 'TextChangedI' }, { group = group, callback = report_text_soon })
+vim.api.nvim_create_autocmd({ 'DiagnosticChanged', 'BufDelete', 'BufWipeout', 'BufFilePost' }, { group = group, callback = report_problems_soon })
 if look then
   -- After your config, so BAJEN's look wins at the start. A :colorscheme you type later still works.
   vim.api.nvim_create_autocmd('VimEnter', {
     group = group,
     nested = true,
-    callback = function() look.colours(); look.numbers(); look.bars() end,
+    callback = function()
+      if vim.json.decode(theme).light then vim.o.background = 'light' end
+      look.colours(); look.numbers(); look.bars()
+    end,
   })
   -- LazyVim loads its status line and tabs a moment later.
   vim.api.nvim_create_autocmd('User', { group = group, pattern = 'VeryLazy', callback = vim.schedule_wrap(look.bars) })
@@ -176,6 +230,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
     ready = true
     report()
     report_text()
+    report_problems()
     for _, m in ipairs(waiting) do act(m) end
     waiting = {}
   end),
@@ -200,7 +255,15 @@ pipe:connect(socket, function(err)
       rest = rest:sub(stop + 1)
       vim.schedule(function()
         local m = vim.json.decode(line)
-        if ready then act(m) else table.insert(waiting, m) end
+        if m.type == 'theme' then -- you chose another theme
+          vim.schedule(function()
+            local ok, new = pcall(function() return dofile(vim.fs.dirname(bridge) .. '/nvim-look.lua')(m.theme) end)
+            if not ok then return end
+            look = new
+            vim.o.background = m.theme.light and 'light' or 'dark'
+            look.colours(); look.numbers(); look.bars()
+          end)
+        elseif ready then act(m) else table.insert(waiting, m) end
       end)
     end
   end)

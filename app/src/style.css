@@ -4,10 +4,12 @@
    The colours come from the theme file (themes/*.json); renderer.js fills in these variables. */
 
 :root {
+  --lift: 255, 255, 255;
+  --lift-soft: 243, 245, 251;
   --sky-top: #0c1229;
   --sky-bottom: #1c2547;
   --glass: rgba(var(--base-rgb), 0.6);
-  --glass-border: rgba(243, 245, 251, 0.10);
+  --glass-border: rgba(var(--lift-soft), 0.10);
   --accent: #ee8059;
   --text: #f3f5fb;
   --text-dim: #98a2bf;
@@ -54,7 +56,7 @@ html, body {
   height: 40px;
   padding: 0 10px;
   border-bottom: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(var(--lift), 0.025);
 }
 
 #tabs {
@@ -82,11 +84,11 @@ html, body {
   cursor: default;
   transition: background 120ms, color 120ms;
 }
-.tab:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.tab:hover { background: rgba(var(--lift), 0.05); color: var(--text); }
 .tab.active {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(var(--lift), 0.09);
   color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(var(--lift), 0.07);
 }
 .tab.active::after {
   content: "";
@@ -129,7 +131,7 @@ html, body {
 }
 .tab:hover .close,
 .tab.active .close { opacity: 0.6; }
-.tab .close:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.tab .close:hover { opacity: 1; background: rgba(var(--lift), 0.1); }
 
 .bar-button {
   flex: 0 0 auto;
@@ -142,7 +144,7 @@ html, body {
   font-size: 17px;
   cursor: pointer;
 }
-.bar-button:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+.bar-button:hover { background: rgba(var(--lift), 0.07); color: var(--text); }
 
 .ide-button,
 .split-button {
@@ -191,14 +193,15 @@ body.ide #toggle-ide { color: var(--accent); background: color-mix(in srgb, var(
   min-height: 0;
 }
 
-/* Outside IDE mode only the terminal shows. */
-#sidebar, #sidebar-resizer, #editor-area, #panel-resizer, #panel-head { display: none; }
+/* Outside BAJEN IDE only the terminal shows. */
+#side-switch, #sidebar, #sidebar-resizer, #editor-area, #panel-resizer, #panel-head { display: none; }
 
-body.ide #sidebar { display: flex; }
+body.ide #side-switch, body.ide #sidebar { display: flex; }
 body.ide #sidebar-resizer, body.ide #panel-resizer { display: block; }
 body.ide #editor-area { display: flex; }
 body.ide #panel-head { display: flex; }
-body.ide #panel { flex: 0 0 var(--panel-h, 32%); }
+body.ide #panel { flex: 0 0 var(--panel-h, 32%); max-height: calc(100% - 120px); } /* a remembered size can be too big for this window */
+body.ide #sidebar { max-width: 60vw; }
 body.ide.no-sidebar #sidebar, body.ide.no-sidebar #sidebar-resizer { display: none; }
 body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
 
@@ -208,7 +211,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   flex: 0 0 var(--sidebar-w, 250px);
   min-width: 0;
   flex-direction: column;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(var(--lift), 0.02);
 }
 
 .side-head {
@@ -223,16 +226,56 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   color: var(--text-dim);
 }
 .side-title { font-weight: 600; }
-#side-root {
+/* The project's folder: its name, and the buttons for the list under it. */
+#project-row { flex: 0 0 auto; align-items: center; gap: 2px; height: 28px; padding: 0 8px 0 6px; }
+body:not(.side-search):not(.side-git):not(.side-docker):not(.side-debug):not(.side-tests):not(.side-database) #project-row { display: flex; }
+#project-toggle {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  letter-spacing: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--text);
-  font-size: 11.5px;
+  font: 700 11.5px var(--ui-font);
+  text-align: left;
+  cursor: pointer;
 }
+#project-toggle .chev { flex: 0 0 14px; text-align: center; font-size: 13px; transition: transform 120ms; }
+#project-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+#project-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+/* The "Propo" font draws these icons at full size; the "Mono" one squeezes them into a letter's width. */
+#project-row .mini-button { flex: 0 0 24px; height: 24px; padding: 0; font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace; font-size: 16px; line-height: 24px; color: var(--text); opacity: 0.8; }
+#project-row .mini-button:hover { opacity: 1; }
+#side-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
+#tree.folded { display: none; }
+/* Like Cursor, the buttons only show while the mouse (or the keyboard) is in the explorer and the list is open. */
+#sidebar:not(:hover):not(:focus-within) #project-row .mini-button,
+#project-toggle[aria-expanded="false"] ~ .mini-button { display: none; }
+
+#tip {
+  position: fixed;
+  box-sizing: border-box;
+  width: max-content;
+  z-index: 60;
+  display: none;
+  max-width: 420px;
+  padding: 2px 8px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  border: 1px solid var(--glass-border);
+  border-radius: 3px;
+  background: rgb(var(--base-rgb));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+  color: var(--text);
+  font: 12px/19px var(--ui-font);
+  pointer-events: none;
+}
+#tip.show { display: block; }
 
 .mini-button {
   width: 22px;
@@ -245,7 +288,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   font-size: 12px;
   cursor: pointer;
 }
-.mini-button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.mini-button:hover { background: rgba(var(--lift), 0.08); color: var(--text); }
 
 #tree {
   flex: 1 1 auto;
@@ -254,7 +297,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   font-size: 12.5px;
 }
 #tree::-webkit-scrollbar { width: 8px; }
-#tree::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 4px; }
+#tree::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
 
 .node {
   display: flex;
@@ -267,7 +310,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   cursor: default;
   color: var(--text);
 }
-.node:hover { background: rgba(255, 255, 255, 0.06); }
+.node:hover { background: rgba(var(--lift), 0.06); }
 .node.selected { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .node.hidden-file { opacity: 0.55; }
 .node .chev {
@@ -288,8 +331,24 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
 }
 .node .fname { overflow: hidden; text-overflow: ellipsis; }
 
+/* Git in the explorer and on the file tabs: plain names and grey letters. Only the faint folder dots have Cursor's colours. */
+[data-git="modified"] { --git: var(--git-modified, #80bfff); }
+[data-git="staged"] { --git: var(--git-staged, #e2c08d); }
+[data-git="untracked"] { --git: var(--git-untracked, #87d96c); }
+[data-git="added"] { --git: var(--git-added, #81b88b); }
+[data-git="renamed"] { --git: var(--git-renamed, #73c991); }
+[data-git="deleted"] { --git: var(--git-deleted, #f27983); }
+[data-git="conflict"] { --git: var(--git-conflict, #ff6666); }
+[data-git="ignored"] { --git: var(--git-ignored, #d3e3fc3a); }
+[data-git="ignored"] :is(.fname, .ename) { color: var(--git); }
+.gmark { flex: 0 0 auto; font-size: 90%; font-weight: 600; opacity: 0.75; color: var(--text-dim); }
+.node .gmark { margin-left: auto; padding: 0 6px 0 5px; }
+.node .gmark.dot { color: var(--git); padding-right: 4px; font: 14px "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace; opacity: 0.4; }
+.gmark:empty { display: none; }
+#tree:focus .selected :is(.fname, .gmark) { color: inherit; }
+
 #tree:focus { outline: none; }
-.node.naming { background: rgba(255, 255, 255, 0.05); }
+.node.naming { background: rgba(var(--lift), 0.05); }
 .name-input {
   flex: 1 1 auto;
   min-width: 0;
@@ -303,36 +362,93 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   outline: none;
 }
 
-/* ---------- side panel: the Files / Git / Docker switch and the Git view ---------- */
+/* ---------- Ctrl+P and the search box ---------- */
 
-#side-switch {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 2px;
-  margin: 7px 8px 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
+#search-box { flex: 0 0 auto; padding: 0 8px 6px; }
+#search-input { box-sizing: border-box; width: 100%; height: 24px; border-color: var(--glass-border); font-size: 12px; }
+#search-input:focus, #quick-input:focus { border-color: var(--accent); }
+#search-input::placeholder, #quick-input::placeholder { color: var(--text-dim); }
+#search-results { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; font-size: 12.5px; }
+#search-results::-webkit-scrollbar, #quick-list::-webkit-scrollbar { width: 8px; }
+#search-results::-webkit-scrollbar-thumb, #quick-list::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
+.quick-note { padding: 4px 8px; color: var(--text-dim); font-size: 11.5px; }
+#quick-open .fname, .found-file .fname { flex: 0 1 auto; min-width: 40px; }
+#quick-open .extra, .found-file .extra { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font-size: 11px; }
+.found-file { margin-top: 4px; padding-left: 4px; }
+.found-file .fname { font-weight: 600; }
+.found-file .right { color: var(--text-dim); font-size: 11px; }
+.found-line { height: 21px; padding-left: 6px; font: 11.5px var(--code-font); color: var(--text-dim); }
+.found-number { flex: 0 0 30px; text-align: right; opacity: 0.7; }
+.found-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.found-text mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--text); font-weight: 700; text-decoration: underline; }
+
+#quick-open {
+  position: absolute;
+  z-index: 40;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 40px));
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(var(--base-rgb), 0.97);
   border: 1px solid var(--glass-border);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+  font-size: 12.5px;
+  display: none;
+}
+#quick-open.show { display: block; }
+#quick-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  background: rgba(var(--lift), 0.05);
+  color: var(--text);
+  font: 13px var(--ui-font);
+  outline: none;
+}
+#quick-list { max-height: 340px; margin-top: 6px; overflow: auto; }
+#quick-list .node { padding-left: 8px; }
+#quick-list .right { flex: 0 0 auto; margin-left: auto; padding: 0 8px; color: var(--text-dim); }
+
+/* ---------- side panel: the Files / Search / Git / Docker icons and the Git view ---------- */
+
+/* The row of icons at the far left, like Cursor's. It stays when the panel is hidden. */
+#side-switch {
+  flex: 0 0 48px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  background: rgba(var(--base-rgb), 0.55);
 }
 #side-switch button {
-  flex: 1 1 0;
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 22px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-dim);
-  font: 500 11.5px var(--ui-font);
   cursor: pointer;
 }
-#side-switch .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; }
+#side-switch svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#side-switch svg.filled { fill: currentColor; stroke: none; }
 #side-switch button:hover { color: var(--text); }
-#side-switch button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
-#side-switch button.on .glyph { color: var(--accent); }
+#side-switch button:focus-visible { outline: none; background: rgba(var(--lift), 0.18) !important; color: var(--text); } /* no border: a lighter box when you get here with Tab */
+/* The view that's showing gets a box around its icon. */
+body:not(.no-sidebar) #side-switch button.on { background: rgba(var(--lift), 0.1); color: var(--text); }
+#side-switch .side-count:not(:empty) { position: absolute; right: -4px; bottom: -3px; box-sizing: border-box; min-width: 14px; padding: 0 3px; font-size: 9px; line-height: 14px; pointer-events: none; }
 .side-count:not(:empty) {
   min-width: 16px;
   padding: 0 4px;
@@ -343,8 +459,8 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   font-weight: 700;
   line-height: 15px;
 }
-body:not(.side-git) .git-only, body:not(.side-docker) .docker-only,
-body.side-git .files-only, body.side-docker .files-only { display: none; }
+body:not(.side-search) .search-only, body:not(.side-git) .git-only, body:not(.side-docker) .docker-only, body:not(.side-debug) .debug-only, body:not(.side-tests) .tests-only, body:not(.side-database) .database-only,
+body:is(.side-search, .side-git, .side-docker, .side-debug, .side-tests, .side-database) .files-only { display: none; }
 
 #git-project {
   flex: 1 1 auto;
@@ -365,7 +481,7 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
 
 #git-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; font-size: 12.5px; }
 #git-view::-webkit-scrollbar { width: 8px; }
-#git-view::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 4px; }
+#git-view::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
 #git-view .fname { flex: 0 1 auto; min-width: 40px; }
 #git-view .extra { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font-size: 11px; }
 #git-view .right { flex: 0 0 auto; color: var(--text-dim); font-size: 11px; }
@@ -388,7 +504,7 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
 #docker-summary { flex: 1 1 auto; letter-spacing: 0; color: var(--text); font-size: 11.5px; }
 #docker-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; font-size: 12.5px; }
 #docker-view::-webkit-scrollbar { width: 8px; }
-#docker-view::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 4px; }
+#docker-view::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
 #docker-view .fname { flex: 1 1 0; min-width: 40px; }
 #docker-view .right { flex: 0 0 auto; color: var(--text-dim); font-size: 11px; }
 #docker-view .section { margin-top: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; color: var(--text-dim); }
@@ -410,7 +526,7 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
 #editor-wrap.view-diff #diff-view { display: block; }
 #diff-view::-webkit-scrollbar { width: 10px; height: 10px; }
 #diff-view::-webkit-scrollbar-corner { background: transparent; }
-#diff-view::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 5px; }
+#diff-view::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 5px; }
 #diff-head {
   position: sticky;
   top: 0;
@@ -430,12 +546,12 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
   padding: 3px 10px;
   border: 1px solid var(--glass-border);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--lift), 0.05);
   color: var(--text);
   font: 500 11.5px var(--ui-font);
   cursor: pointer;
 }
-#diff-open:hover { background: rgba(255, 255, 255, 0.1); }
+#diff-open:hover { background: rgba(var(--lift), 0.1); }
 .diff-note { padding: 14px 18px; color: var(--text-dim); font-size: 13px; }
 .diff-lines { min-width: 100%; width: max-content; padding: 6px 0 20px; font: 13px/1.5 var(--code-font); tab-size: 4; }
 .dl { display: flex; white-space: pre; border-left: 3px solid transparent; }
@@ -448,7 +564,7 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
 /* Taken-away lines also get a dashed edge, so they don't depend on telling red from green. */
 .dl.removed { background: color-mix(in srgb, var(--removed) 14%, transparent); border-left: 3px dashed var(--removed); }
 .dl.removed .sign { color: var(--removed); }
-.dl.part { margin-top: 8px; padding: 2px 0; background: rgba(255, 255, 255, 0.04); color: var(--text-dim); }
+.dl.part { margin-top: 8px; padding: 2px 0; background: rgba(var(--lift), 0.04); color: var(--text-dim); }
 
 /* ---------- right-click menu ---------- */
 
@@ -528,7 +644,7 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
   font-size: 13px;
   cursor: pointer;
 }
-.act:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.act:hover { background: rgba(var(--lift), 0.08); color: var(--text); }
 .act.off { opacity: 0.45; }
 
 .segmented {
@@ -537,7 +653,7 @@ body.side-git .files-only, body.side-docker .files-only { display: none; }
   margin-right: 4px;
   padding: 2px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--lift), 0.05);
   border: 1px solid var(--glass-border);
 }
 body.md-file .segmented { display: flex; }
@@ -571,8 +687,8 @@ body.md-file .segmented { display: flex; }
   white-space: nowrap;
   cursor: default;
 }
-.etab:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
-.etab.active { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.etab:hover { color: var(--text); background: rgba(var(--lift), 0.03); }
+.etab.active { color: var(--text); background: rgba(var(--lift), 0.06); }
 .etab.active::before {
   content: "";
   position: absolute;
@@ -596,7 +712,7 @@ body.md-file .segmented { display: flex; }
   cursor: pointer;
   opacity: 0.55;
 }
-.etab .eclose:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.etab .eclose:hover { opacity: 1; background: rgba(var(--lift), 0.1); }
 /* A changed, unsaved file shows a dot in place of the × until you hover it. */
 .etab.modified .eclose::before { content: "●"; font-size: 10px; }
 .etab.modified .eclose { font-size: 0; opacity: 0.9; color: var(--accent); }
@@ -630,7 +746,7 @@ body.md-file .segmented { display: flex; }
 }
 #editor-wrap.view-preview #preview > * { max-width: 820px; margin-left: auto; margin-right: auto; }
 #preview::-webkit-scrollbar { width: 10px; }
-#preview::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 5px; }
+#preview::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 5px; }
 .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
   margin: 1.4em 0 0.5em;
   line-height: 1.25;
@@ -653,7 +769,7 @@ body.md-file .segmented { display: flex; }
   font-size: 0.86em;
   padding: 0.15em 0.4em;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--lift), 0.08);
   color: var(--text);
 }
 .markdown-body pre {
@@ -668,17 +784,17 @@ body.md-file .segmented { display: flex; }
   padding: 0.2em 1em;
   border-left: 3px solid var(--accent);
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--lift), 0.03);
   border-radius: 0 6px 6px 0;
 }
 .markdown-body table { border-collapse: collapse; display: block; overflow: auto; }
 .markdown-body th, .markdown-body td { padding: 6px 12px; border: 1px solid var(--glass-border); }
-.markdown-body th { background: rgba(255, 255, 255, 0.06); text-align: left; }
-.markdown-body tr:nth-child(2n) td { background: rgba(255, 255, 255, 0.02); }
+.markdown-body th { background: rgba(var(--lift), 0.06); text-align: left; }
+.markdown-body tr:nth-child(2n) td { background: rgba(var(--lift), 0.02); }
 .markdown-body img { max-width: 100%; border-radius: 8px; }
 .markdown-body hr { height: 1px; border: 0; background: var(--glass-border); margin: 1.6em 0; }
 .markdown-body input[type="checkbox"] { margin-right: 0.4em; accent-color: var(--accent); }
-/* Neovim, the editor in IDE mode. */
+/* Neovim, the editor in BAJEN IDE. */
 .nvim-term { position: absolute; inset: 4px 6px 4px 10px; }
 
 #editor-empty {
@@ -720,7 +836,7 @@ kbd {
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--lift), 0.07);
   border: 1px solid var(--glass-border);
   color: var(--text);
 }
@@ -781,9 +897,9 @@ body.image-file #editor-status .text-only, body.image-file #mode { display: none
   object-fit: contain;
   border-radius: 6px;
   /* A soft checkerboard shows where a picture is see-through. */
-  background-color: rgba(255, 255, 255, 0.04);
-  background-image: linear-gradient(45deg, rgba(255,255,255,.06) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.06) 75%),
-    linear-gradient(45deg, rgba(255,255,255,.06) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.06) 75%);
+  background-color: rgba(var(--lift), 0.04);
+  background-image: linear-gradient(45deg, rgba(var(--lift),.06) 25%, transparent 25%, transparent 75%, rgba(var(--lift),.06) 75%),
+    linear-gradient(45deg, rgba(var(--lift),.06) 25%, transparent 25%, transparent 75%, rgba(var(--lift),.06) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 8px 8px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -807,6 +923,45 @@ body.ide #sidebar { background: rgba(var(--base-rgb), 0.55); }
 }
 #panel-head .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; color: var(--accent); letter-spacing: 0; }
 body.ide .pane { inset: 2px 6px 6px 14px; }
+
+/* ---------- the panel's tabs and the Problems list ---------- */
+
+#panel { position: relative; }
+#panel-head button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 4px;
+  margin-right: 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+#panel-head button:hover { color: var(--text); }
+#panel-head button.on { color: var(--text); border-bottom-color: var(--accent); }
+#problems { display: none; position: absolute; inset: 30px 0 0; overflow: auto; padding: 2px 8px 8px; }
+body.ide.panel-problems #problems { display: block; }
+body.ide.panel-problems #terminals { visibility: hidden; }
+#problems::-webkit-scrollbar { width: 8px; }
+#problems::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
+#problems .extra { flex: 0 0 auto; color: var(--text-dim); font-size: 11.7px; }
+.problem-file { padding-left: 6px; }
+.problem-file .side-count { background: rgba(var(--lift), 0.12); color: var(--text); text-align: center; }
+.problem { padding-left: 24px; }
+.problem-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The shapes differ too (circle, triangle, "i"), so the colour isn't the only clue. */
+.problem.error .ficon, #status-problems.has-errors .errors { color: var(--removed) !important; }
+.problem.warning .ficon, #status-problems.has-warnings .warnings { color: var(--accent) !important; }
+.problem.info .ficon { color: var(--changed); }
+#status-problems { display: none !important; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+body.ide #status-problems { display: flex !important; }
+#status-problems:hover { color: var(--text); }
+#statusbar #status-problems .glyph { color: inherit; }
+#statusbar #status-problems .glyph, .problem .ficon { font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace; font-size: 14px; }
 
 /* ---------- toast (short messages, e.g. "Saved") ---------- */
 
@@ -874,7 +1029,7 @@ body.ide .pane { inset: 2px 6px 6px 14px; }
 /* Slim scrollbar. */
 .xterm .xterm-viewport::-webkit-scrollbar { width: 8px; }
 .xterm .xterm-viewport::-webkit-scrollbar-thumb {
-  background: rgba(243, 245, 251, 0.15);
+  background: rgba(var(--lift-soft), 0.15);
   border-radius: 4px;
 }
 
@@ -888,7 +1043,7 @@ body.ide .pane { inset: 2px 6px 6px 14px; }
   height: 26px;
   padding: 0 14px;
   border-top: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(var(--lift), 0.025);
   font-size: 11.5px;
   color: var(--text-dim);
   white-space: nowrap;
@@ -898,3 +1053,341 @@ body.ide .pane { inset: 2px 6px 6px 14px; }
 #statusbar .spacer { flex: 1 1 auto; }
 #status-folder { overflow: hidden; text-overflow: ellipsis; }
 
+/* ---------- BAJEN IDE: the text settings from Cursor ---------- */
+
+/* Same letters and sizes as Cursor: 13px in lists and tabs, 11px bold headings, 12px status bars, 22px rows.
+   The size of the code itself is editorFontSize in config.json. */
+body.ide :is(#sidebar, #editor-bar, #editor-status, #statusbar, #panel-head, #problems, #quick-open, #context-menu, #tip) {
+  --ui-font: var(--code-font);
+  font-family: var(--ui-font);
+}
+body.ide :is(#tree, #search-results, #git-view, #docker-view, #debug-view, #tests-view, #database-view, #problems, #quick-open, #context-menu, .etab) { font-size: 13px; }
+body.ide :is(#search-input, #quick-input, #git-project) { font-size: 13px; }
+body.ide :is(#sidebar, #quick-open, #problems) .node { height: 22px; }
+body.ide :is(#sidebar, #quick-open) :is(.extra, .right) { font-size: 11.7px; }
+body.ide :is(.found-line, #docker-summary, .quick-note, #git-view .note, #docker-view .note) { font-size: 12px; }
+body.ide #docker-view .note { height: auto; }
+body.ide :is(.side-head, #panel-head) { font-size: 11px; letter-spacing: 0; }
+body.ide :is(.side-title, #panel-head) { font-weight: 700; }
+body.ide #project-toggle { font-size: 11px; }
+body.ide :is(#git-view, #docker-view, #debug-view) .section { font-size: 11px; font-weight: 700; letter-spacing: 0; }
+body.ide :is(#editor-status, #statusbar) { font-size: 12px; }
+
+/* ---------- questions, commit box, replace, breadcrumbs and dragging ---------- */
+.wide-button {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--accent);
+  color: rgb(var(--base-rgb));
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wide-button.quiet { background: rgba(var(--lift-soft), 0.1); color: var(--text); font-weight: 400; }
+.wide-button:hover:not(:disabled) { filter: brightness(1.12); }
+.wide-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.wide-button:disabled { background: rgba(var(--lift-soft), 0.07); color: var(--text-dim); font-weight: 400; cursor: default; }
+
+#ask { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+#ask.show { display: flex; }
+#ask-box {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 40px));
+  padding: 18px 20px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: rgb(var(--base-rgb));
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font: 13px var(--code-font);
+}
+#ask-title { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+#ask-text { margin-top: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+#ask-text:empty { display: none; }
+#ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* Small buttons on a row: they show when you point at it. */
+.row-button {
+  flex: 0 0 auto;
+  display: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: 15px "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  cursor: pointer;
+}
+.node:hover > .row-button { display: block; }
+.row-button:hover { background: rgba(var(--lift-soft), 0.14); }
+
+#git-commit { display: none; flex: 0 0 auto; padding: 0 8px 6px; }
+body.side-git #git-commit.show { display: block; }
+/* One line high; it grows while you write. */
+#git-message { box-sizing: border-box; display: block; width: 100%; height: auto; min-height: 26px; max-height: 140px; padding: 3px 6px; border-color: var(--glass-border); font: 12px/18px var(--code-font); resize: none; field-sizing: content; }
+#git-message::-webkit-scrollbar { width: 6px; }
+#git-message::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.2); border-radius: 3px; }
+#git-message:focus, #replace-input:focus { border-color: var(--accent); }
+#git-message::placeholder, #replace-input::placeholder { color: var(--text-dim); }
+#git-commit .wide-button { display: block; width: 100%; min-height: 22px; height: 22px; margin-top: 4px; font-size: 12px; line-height: 20px; }
+#git-commit-button:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font-weight: 400; }
+#git-said { max-height: 140px; margin-top: 6px; overflow: auto; color: var(--removed); font-size: 12px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+#git-said:empty { display: none; }
+
+body.side-search #replace-box { display: flex; }
+body:not(.side-search) :is(#replace-box, #replace-said) { display: none; }
+#replace-box { align-items: center; gap: 4px; flex: 0 0 auto; padding: 0 8px 6px; }
+#replace-input { box-sizing: border-box; flex: 1 1 auto; width: 0; height: 24px; border-color: var(--glass-border); font-size: 13px; }
+#replace-box .mini-button { opacity: 1; font: 16px "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace; }
+#replace-said { flex: 0 0 auto; padding: 0 10px 6px; color: var(--text); font-size: 12px; }
+#replace-said:empty { display: none; }
+#replace-said button { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+
+#breadcrumbs { display: none; flex: 0 0 22px; align-items: center; gap: 4px; padding: 0 12px; overflow: hidden; color: var(--text-dim); font: 13px var(--code-font); white-space: nowrap; }
+body.ide.has-file #breadcrumbs { display: flex; }
+.crumb { flex: 0 1 auto; min-width: 0; padding: 0; overflow: hidden; border: 0; background: none; color: inherit; font: inherit; text-overflow: ellipsis; cursor: pointer; }
+.crumb:last-child { flex-shrink: 0; }
+.crumb:hover:not(:disabled) { color: var(--text); }
+.crumb:disabled { cursor: default; }
+.crumb .ficon { margin-right: 5px; font-family: "JetBrainsMono Nerd Font Mono", monospace; }
+
+.etab.dragging, .node.dragging { opacity: 0.5; }
+.node.drop-into { background: color-mix(in srgb, var(--accent) 25%, transparent); outline: 1px dashed var(--accent); outline-offset: -1px; }
+#tree.drop-into { outline: 1px dashed var(--accent); outline-offset: -2px; }
+
+/* ---------- BAJEN IDE (Monaco) ---------- */
+.code-editor { position: absolute; inset: 0; }
+body:not(.cursor-mode) .code-editor, body.cursor-mode .nvim-term { display: none; }
+body.cursor-mode .neovim-only, body:not(.cursor-mode) .cursor-only { display: none !important; }
+body.cursor-mode #mode { display: none; }
+body:not(.ide) #status-editor { display: none; }
+#status-editor { padding: 0 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#status-editor:hover { background: rgba(var(--lift-soft), 0.1); }
+.code-editor .monaco-editor, .code-editor .monaco-editor .margin, .code-editor .monaco-editor-background { background-color: transparent !important; outline: none; }
+.code-mark { box-sizing: border-box; width: 3px !important; margin-left: 4px; }
+.code-mark.added { background: var(--added); }
+.code-mark.changed { background: repeating-linear-gradient(var(--changed) 0 3px, transparent 3px 5px); }
+.code-mark.removed { height: 0 !important; border: 4px solid transparent; border-left-color: var(--removed); border-right: 0; width: 0 !important; }
+.code-blame { color: var(--text-dim); opacity: 0.6; font-style: italic; }
+
+/* ---------- two files side by side (BAJEN IDE) ---------- */
+#groups { flex: 1 1 auto; min-height: 0; display: flex; }
+#group-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+#group-side { display: none; flex: 0 0 var(--split-w, 50%); min-width: 0; max-width: 85%; flex-direction: column; }
+#split-resizer { display: none; }
+body.has-split #group-side { display: flex; }
+body.has-split #split-resizer { display: block; }
+#side-bar { flex: 0 0 auto; display: flex; align-items: center; height: 34px; padding-right: 8px; border-bottom: 1px solid var(--glass-border); font-family: var(--code-font); }
+#side-tabs { flex: 1 1 auto; min-width: 0; display: flex; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+#side-tabs::-webkit-scrollbar { display: none; }
+#side-crumbs { display: flex; flex: 0 0 22px; align-items: center; gap: 4px; padding: 0 12px; overflow: hidden; color: var(--text-dim); font: 13px var(--code-font); white-space: nowrap; }
+#side-editor { position: relative; flex: 1 1 auto; min-height: 0; }
+/* The side you're not in has a quiet line above its tab. */
+body.has-split:not(.split-focused) #group-side .etab.active::before, body.split-focused #group-main .etab.active::before { background: var(--text-dim); opacity: 0.4; }
+
+/* ---------- debugging ---------- */
+#debug-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; }
+#debug-view::-webkit-scrollbar { width: 8px; }
+#debug-view::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
+#debug-view .section { margin-top: 8px; color: var(--text-dim); }
+#debug-view .note { height: auto; padding-top: 3px; padding-bottom: 3px; color: var(--text-dim); font-size: 12px; white-space: normal; }
+#debug-view .note .fname { white-space: normal; }
+#debug-view :is(.note, .section):hover { background: transparent; }
+#debug-view .right { flex: 0 0 auto; color: var(--text-dim); font-size: 11.7px; }
+.debug-start { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px 4px; }
+.debug-start .wide-button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debug-start .wide-button:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font-weight: 400; }
+#debug-args { box-sizing: border-box; width: 100%; height: 24px; border-color: var(--glass-border); font: 12px var(--code-font); }
+#debug-args::placeholder { color: var(--text-dim); }
+.debug-why { margin: 4px; padding: 6px 8px; border-left: 3px solid var(--removed); background: color-mix(in srgb, var(--removed) 14%, transparent); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.variable .vname { flex: 0 0 auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; color: var(--t-blue); }
+.variable .vname::after { content: ":"; }
+.variable .vvalue { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.debug-dot, .debug-dot-small { position: relative; }
+.debug-dot::after, .debug-dot-small::after { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--removed); }
+.debug-dot.hint::after { opacity: 0.4; }
+.debug-dot { cursor: pointer; }
+.debug-dot-small { flex: 0 0 12px; height: 12px; }
+.debug-dot-small::after { width: 8px; height: 8px; }
+/* The line it has stopped on: an arrow and a yellow band. */
+.debug-line { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.debug-arrow { position: relative; }
+.debug-arrow::before { content: ""; position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-40%, -50%); border: 6px solid transparent; border-left: 9px solid var(--accent); border-right: 0; }
+#editor-area { position: relative; }
+#debug-bar { position: absolute; z-index: 20; top: 38px; left: 50%; display: none; gap: 2px; padding: 3px; transform: translateX(-50%); border: 1px solid var(--glass-border); border-radius: 8px; background: rgb(var(--base-rgb)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+body.ide.cursor-mode.debugging #debug-bar { display: flex; }
+#debug-bar button { width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: 17px "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace; cursor: pointer; }
+#debug-bar button:hover:not(:disabled) { background: rgba(var(--lift), 0.12); }
+#debug-bar button:disabled { opacity: 0.35; cursor: default; }
+#debug-bar .next { color: var(--accent); }
+
+/* ---------- settings ---------- */
+#open-settings { margin-top: auto; margin-bottom: 8px; }
+#status-sync { display: none !important; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+body.ide #status-sync:not(:empty) { display: flex !important; }
+#status-sync:hover { background: rgba(var(--lift-soft), 0.1); color: var(--text); }
+#settings { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+#settings.show { display: flex; }
+#settings-box { box-sizing: border-box; display: flex; flex-direction: column; width: min(620px, calc(100vw - 40px)); max-height: calc(100vh - 60px); border: 1px solid var(--glass-border); border-radius: 10px; background: rgb(var(--base-rgb)); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5); color: var(--text); font: 13px var(--code-font); }
+#settings-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 10px 22px; border-bottom: 1px solid var(--glass-border); }
+#settings-head h2 { margin: 0; font-size: 15px; }
+#settings-later { flex: 1 1 auto; color: var(--accent); font-size: 12px; text-align: right; }
+#settings-list { flex: 1 1 auto; overflow: auto; padding: 0 22px 10px; }
+#settings-list::-webkit-scrollbar { width: 8px; }
+#settings-list::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
+#settings h3 { margin: 18px 0 4px; font-size: 12px; color: var(--text-dim); }
+.setting { display: flex; align-items: center; gap: 16px; min-height: 40px; }
+.setting-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setting-about { color: var(--text-dim); font-size: 11.5px; }
+.setting .name-input { box-sizing: border-box; flex: 0 0 210px; width: 210px; height: 26px; border-color: var(--glass-border); font: 12.5px var(--code-font); color-scheme: dark; }
+.setting .name-input.number { flex-basis: 70px; width: 70px; }
+.setting select option { background: rgb(var(--base-rgb)); color: var(--text); }
+.setting :is(.name-input, .switch):focus-visible { outline: none; border-color: var(--accent); }
+/* On and off differ in place and word, not only in colour. */
+.switch { position: relative; flex: 0 0 36px; height: 20px; margin-left: 34px; padding: 0; border: 1px solid var(--glass-border); border-radius: 10px; background: rgba(var(--lift-soft), 0.1); cursor: pointer; }
+.switch::before { content: attr(data-word); position: absolute; right: 44px; top: 1px; color: var(--text-dim); font: 12px/16px var(--code-font); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-dim); transition: left 100ms; }
+.switch[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.switch[aria-checked="true"]::after { left: 18px; background: var(--text); }
+#settings-foot { padding: 10px 22px 14px; border-top: 1px solid var(--glass-border); text-align: right; }
+.act:focus-visible { outline: none; background: rgba(var(--lift), 0.18); color: var(--text); }
+
+/* ---------- changes side by side (BAJEN IDE) ---------- */
+#diff-sides { display: none; position: relative; flex: 1 1 auto; min-height: 0; }
+#editor-wrap.view-diff #diff-view.sides { display: flex; flex-direction: column; overflow: hidden; }
+#diff-view.sides #diff-head { position: static; }
+#diff-view.sides #diff-sides { display: block; }
+#diff-view.sides #diff-body { display: none; }
+#diff-view:not(.sides) :is(#diff-up, #diff-down) { display: none; }
+#diff-how { flex: 0 0 auto; padding: 3px 10px; border: 1px solid var(--glass-border); border-radius: 6px; background: rgba(var(--lift), 0.05); color: var(--text); font: 500 11.5px var(--ui-font); cursor: pointer; }
+#diff-how:hover { background: rgba(var(--lift), 0.1); }
+#diff-head .act { flex: 0 0 26px; }
+.code-editor .monaco-diff-editor, .code-editor .monaco-diff-editor .diffViewport { background: transparent !important; }
+
+/* ---------- Python tests ---------- */
+#tests-summary { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; font-weight: 400; text-align: right; }
+#tests-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; }
+#tests-view::-webkit-scrollbar { width: 8px; }
+#tests-view::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 4px; }
+.tests-top { display: flex; flex-direction: column; gap: 4px; padding: 2px 4px 8px; }
+.tests-top .wide-button:not(.quiet) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font-weight: 400; }
+.tests-note { margin: 4px; color: var(--text); font: 12px/1.5 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#tests-view .test { padding-left: 24px; }
+#tests-view .fname { flex: 1 1 auto; }
+#tests-view .test-file .fname { flex: 0 1 auto; }
+#tests-view .row-button { margin-left: 0; }
+#tests-view .test-file .row-button { margin-left: auto; }
+/* The shapes differ (tick, cross in a ring, crossed-out ring, empty ring), so the colour isn't the only clue. */
+.test .ficon { color: var(--text-dim); }
+.test.passed .ficon { color: var(--added); }
+.test.failed .ficon { color: var(--removed); }
+.test.running .ficon { color: var(--accent); }
+.test.failed .fname { font-weight: 700; }
+.test-why { margin: 2px 4px 6px 28px; padding: 4px 8px; border-left: 3px solid var(--removed); background: color-mix(in srgb, var(--removed) 10%, transparent); }
+.test-why pre { margin: 0; overflow-x: auto; color: var(--text); font: 12px/1.45 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.test-links button { margin: 4px 14px 0 0; padding: 0; border: 0; background: none; color: var(--accent); font: 12px var(--code-font); text-decoration: underline; cursor: pointer; }
+
+/* ---------- icon themes and the theme picker ---------- */
+.ficon.icon-image { display: inline-block; width: 16px; height: 16px; background: center / contain no-repeat; }
+.crumb .ficon.icon-image { vertical-align: -3px; }
+body.no-arrows #tree .chev { display: none; }
+.name-input.choose { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.name-input.choose:hover { background: rgba(var(--lift), 0.1); }
+
+/* ---------- pages: PDF, notebooks, databases ---------- */
+#page-view { display: none; flex: 1 1 auto; min-width: 0; min-height: 0; }
+#editor-wrap.view-page #editor { display: none; }
+#editor-wrap.view-page #page-view { display: flex; }
+.page { display: none; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.page.show { display: flex; }
+.page iframe { flex: 1 1 auto; border: 0; }
+body:has(.resizer.dragging) iframe { pointer-events: none; }
+/* tables */
+.data-table { border-collapse: collapse; font: 12.5px/1.4 var(--code-font); color: var(--text); }
+.data-table th { position: sticky; top: 0; z-index: 1; padding: 0; background: rgb(var(--base-rgb)); text-align: left; box-shadow: inset 0 -1px 0 var(--glass-border); }
+.data-table th button { width: 100%; padding: 5px 10px; border: 0; background: none; color: var(--text); font: 700 12.5px var(--code-font); text-align: left; white-space: nowrap; cursor: pointer; }
+.data-table th button:hover, .data-table tbody tr:hover { background: rgba(var(--lift), 0.06); }
+.data-table td { max-width: 420px; padding: 3px 10px; overflow: hidden; border-bottom: 1px solid rgba(var(--lift), 0.05); text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.data-table .is-number { text-align: right; }
+.data-table .is-null, .data-table .row-number { color: var(--text-dim); }
+.data-table .is-null { font-style: italic; }
+.data-table .row-number { text-align: right; user-select: none; }
+#preview.is-table { padding: 0; }
+#editor-wrap.view-preview #preview.is-table > * { max-width: none; margin: 0; }
+/* database */
+#database-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; }
+#database-view .db-table { padding-left: 18px; }
+#database-view .db-column { padding-left: 52px; color: var(--text-dim); cursor: default; }
+#database-view .extra { overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+#database-view .ficon { color: var(--t-blue); }
+#database-view .right { margin-left: auto; padding: 0 6px; color: var(--text-dim); }
+#database-view .row-button { margin-left: 0; }
+#database-view .db-head .extra { flex: 1 1 0; }
+.db-add { padding: 10px 4px; }
+.db-add input { box-sizing: border-box; width: 100%; }
+.db-error { color: var(--text) !important; border-left: 3px solid var(--removed); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.db-top { flex: 0 0 auto; padding: 10px 12px 8px; border-bottom: 1px solid var(--glass-border); }
+.db-top textarea { box-sizing: border-box; width: 100%; height: auto; padding: 6px 10px; resize: none; font: 13px/1.5 var(--code-font); field-sizing: content; min-height: 34px; max-height: 260px; }
+.db-top textarea, .db-add input { border: 1px solid transparent !important; border-radius: 6px; outline: none; background: rgba(var(--lift), 0.06); color: var(--text); }
+.db-top textarea:focus, .db-add input:focus { background: rgba(var(--lift), 0.1); }
+.db-bar { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.db-bar .wide-button { width: auto; height: auto; margin: 0; padding: 4px 16px; font-size: 12.5px; }
+.db-said { color: var(--text-dim); font-size: 12px; }
+.db-rows { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.db-rows .tests-note { padding: 8px 12px; }
+/* TODO */
+#search-todo { margin-left: auto; }
+#search-todo.on { background: rgba(var(--lift), 0.1); color: var(--text); }
+.todo-kind { flex: 0 0 auto; margin-right: 6px; color: var(--accent); font-weight: 700; }
+.todo-kind.strong { text-decoration: underline; }
+/* diagrams */
+.diagram { margin: 12px 0; overflow-x: auto; text-align: center; }
+.diagram svg { max-width: 100%; height: auto; }
+.diagram-error { margin: -6px 0 12px; padding: 4px 10px; border-left: 3px solid var(--removed); color: var(--text); font-size: 12.5px; }
+/* notebooks */
+.nb-bar { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--glass-border); }
+.nb-button { padding: 3px 10px; border: 1px solid var(--glass-border); border-radius: 6px; background: rgba(var(--lift), 0.05); color: var(--text); font: 500 11.5px var(--ui-font); cursor: pointer; }
+.nb-button:hover { background: rgba(var(--lift), 0.1); }
+.nb-button:disabled { opacity: 0.45; cursor: default; }
+.nb-button[hidden], #status-live[hidden] { display: none; }
+.nb-about { margin-left: auto; overflow: hidden; color: var(--text-dim); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.nb-cells { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 14px 60px 4px; outline: none; }
+.nb-cell { position: relative; display: flex; flex-wrap: wrap; }
+.nb-side { flex: 0 0 54px; padding-top: 5px; text-align: center; }
+.nb-run { display: block; width: 26px; height: 24px; margin: 0 auto; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text); font: 15px "JetBrainsMono Nerd Font Mono", monospace; cursor: pointer; }
+.nb-run:hover { background: rgba(var(--lift), 0.1); }
+.nb-count { color: var(--text-dim); font: 11px "JetBrainsMono Nerd Font Mono", monospace; }
+.is-busy .nb-count { color: var(--accent); font-size: 15px; }
+.nb-main { position: relative; flex: 1 1 0; min-width: 0; }
+.nb-source, .nb-editing, .nb-raw .nb-body { box-sizing: border-box; border-radius: 6px; background: rgba(var(--lift), 0.045); font-family: var(--code-font); }
+.nb-source { min-height: 32px; padding: 6px 10px; overflow-x: auto; font-size: var(--nb-size, 14px); line-height: 1.4; white-space: pre; cursor: text; user-select: text; }
+.nb-raw .nb-body { white-space: pre-wrap; }
+.nb-editing { background: rgba(var(--lift), 0.075); }
+.nb-editing .code-editor { position: relative; inset: auto; width: 100%; height: auto; }
+.nb-markdown .nb-body.markdown-body { padding: 2px 10px; }
+.nb-empty { color: var(--text-dim); font-style: italic; }
+.nb-tools { position: absolute; z-index: 5; top: -10px; right: 8px; display: none; gap: 2px; padding: 2px; border: 1px solid var(--glass-border); border-radius: 6px; background: rgb(var(--base-rgb)); }
+.nb-cell:hover > .nb-main > .nb-tools, .nb-cell.is-active > .nb-main > .nb-tools { display: flex; }
+.nb-tools .row-button { display: block; margin: 0; opacity: 1; visibility: visible; }
+.nb-out { padding: 0 10px; overflow-x: auto; }
+.nb-out:not(:empty) { padding: 6px 10px; }
+.nb-text { max-height: 420px; margin: 0 0 4px; overflow: auto; color: var(--text); font: 12.5px/1.45 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.nb-error-text { padding-left: 8px; border-left: 3px solid var(--accent); }
+.nb-error { padding-left: 8px; border-left: 3px solid var(--removed); }
+.nb-image { display: block; max-width: 100%; margin: 4px 0; border-radius: 4px; background: #fff; }
+.nb-html table { width: auto; font-size: 12.5px; }
+.nb-add { flex: 1 0 100%; height: 16px; text-align: center; opacity: 0; }
+.nb-add:hover, .nb-add:focus-within { opacity: 1; }
+.nb-add button { height: 16px; margin: 0 4px; padding: 0 10px; border: 0; border-radius: 5px; background: rgba(var(--lift), 0.12); color: var(--text); font: 11px/16px var(--ui-font); cursor: pointer; }
+.nb-end { display: flex; gap: 6px; padding: 8px 0 0 54px; }
+.nb-html table { display: table; border: 0; }
+:is(.nb-cells, .db-top textarea, .nb-text, .nb-source, .nb-out, .db-rows, #database-view)::-webkit-scrollbar { width: 10px; height: 10px; }
+:is(.nb-cells, .db-top textarea, .nb-text, .nb-source, .nb-out, .db-rows, #database-view)::-webkit-scrollbar-corner { background: transparent; }
+:is(.nb-cells, .db-top textarea, .nb-text, .nb-source, .nb-out, .db-rows, #database-view)::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 5px; }
+.db-bar .wide-button:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font-weight: 400; }

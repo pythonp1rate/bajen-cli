@@ -1,8 +1,8 @@
 // BAJEN: the Git view in the side panel, in the spirit of GitLens. It shows what you've changed, the commits,
-// the branches and the stashes of one project. Click a file to see its changes. It only looks: git.js never
-// changes a project.
+// the branches and the stashes of one project. Click a file to see its changes. At the top you commit, push and pull;
+// + and − on a file pick it for the next commit or take it out again.
 
-window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
+window.startGitView = function ({ iconFor, showDiff, onChanged, folders, ask, beforeCommit, toast }) {
   const view = document.getElementById('git-view');
   const badge = document.getElementById('git-count');
   const title = document.getElementById('git-project');
@@ -31,7 +31,7 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
   }
 
   // One row. All text goes in as plain text, never as HTML.
-  function row(into, { key, depth = 0, icon, tint, text, extra, right, rightClass, tip, fold, cls = '', click }) {
+  function row(into, { key, depth = 0, icon, tint, file, text, extra, right, rightClass, tip, fold, cls = '', click, acts = [] }) {
     const el = document.createElement('div');
     el.className = `node ${cls}${fold && open.has(key) ? ' open' : ''}${key && key === picked ? ' selected' : ''}`;
     el.style.paddingLeft = `${4 + depth * 14}px`;
@@ -43,9 +43,19 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
       return span;
     };
     add('chev', fold ? '\u203a' : '');
+    if (file) iconFor(add('ficon', ''), file);
     if (icon) add('ficon', icon).style.color = tint || 'var(--text-dim)';
     add('fname', text);
     add('extra', extra || '');
+    for (const [glyph, label, run] of acts) {
+      const b = document.createElement('button');
+      b.className = 'row-button';
+      b.textContent = glyph;
+      b.title = label;
+      b.setAttribute('aria-label', `${label}: ${text}`);
+      b.addEventListener('click', (e) => { e.stopPropagation(); run(); });
+      el.appendChild(b);
+    }
     if (right) add(`right ${rightClass || ''}`, right);
     if (tip) el.title = tip;
     if (click) {
@@ -71,12 +81,11 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
     if (open.has(key)) fill();
   }
 
-  function fileRow(f, depth, key, source) {
+  function fileRow(f, depth, key, source, acts) {
     const name = f.file.split('/').pop();
-    const [icon, tint] = iconFor(name, false);
     const dir = f.file.includes('/') ? f.file.slice(0, f.file.lastIndexOf('/')) : '';
     row(view, {
-      key, depth, icon, tint, text: name, extra: dir, right: f.letter, rightClass: letterClass(f.letter),
+      key, depth, file: name, acts, text: name, extra: dir, right: f.letter, rightClass: letterClass(f.letter),
       tip: `${f.from ? `${f.from} → ` : ''}${f.file} (${LETTERS[f.letter] || f.letter})`,
       click: () => showDiff({ repo, ...source, file: f.file, from: f.from, untracked: f.untracked, letter: f.letter }),
     });
@@ -126,8 +135,83 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
     if (open.has(key)) inside(key, () => window.bajen.gitLog(repo, b.ref, 30), 2, (list) => { for (const c of list) commitRow(c, 2, key); });
   }
 
+  // ---------- commit, push and pull ----------
+  const PLUS = '\uea60', MINUS = '\ueb3b';
+  const commitBox = document.getElementById('git-commit');
+  const message = document.getElementById('git-message');
+  const commitButton = document.getElementById('git-commit-button');
+  const syncButton = document.getElementById('git-sync');
+  const said = document.getElementById('git-said');
+  const drafts = new Map(); // a half-written message per project
+  let working = '';         // what git is doing right now
+  let syncHow = '';
+
+  function drawCommit() {
+    commitBox.classList.toggle('show', !!data && !picking);
+    if (!data) return;
+    const { status, commits, remotes } = data;
+    const conflicts = status.changed.some((f) => f.letter === '!');
+    const n = status.staged.length || status.changed.length;
+    message.placeholder = 'Message (Ctrl+Enter)';
+    commitButton.textContent = working === 'commit' ? 'Committing\u2026' : conflicts ? 'Solve the conflicts first'
+      : !n ? 'Nothing to commit' : status.staged.length ? `Commit ${n} picked ${n === 1 ? 'file' : 'files'}` : `Commit all (${n})`;
+    commitButton.title = `Commit on ${status.branch} (Ctrl+Enter)`;
+    commitButton.disabled = !!working || conflicts || !n;
+    const onBranch = status.branch && status.branch !== '(detached)';
+    syncHow = !onBranch || !remotes.length ? '' : !status.upstream ? (commits.length ? 'publish' : '') : status.behind ? 'pull' : status.ahead ? 'push' : '';
+    const labels = { publish: 'Publish this branch', pull: `Pull \u2193${status.behind}`, push: `Push \u2191${status.ahead}` };
+    syncButton.textContent = ['push', 'pull', 'publish'].includes(working) ? 'Talking to the server\u2026' : labels[syncHow] || '';
+    syncButton.style.display = syncButton.textContent ? '' : 'none';
+    syncButton.disabled = !!working;
+  }
+  // Runs one thing at a time, and shows what git says if it doesn't work.
+  async function work(name, run) {
+    if (working || !repo) return false;
+    working = name;
+    said.textContent = '';
+    drawCommit();
+    const from = repo;
+    let res;
+    try { res = await run(from); } catch (err) { res = { error: err.message }; } finally { working = ''; }
+    if (from === repo) {
+      if (res.error) said.textContent = res.error;
+      shown = '';
+      await refresh();
+    }
+    drawCommit();
+    return !res.error;
+  }
+  async function stage(names, on, conflict) {
+    if (conflict && await ask('Is the conflict solved?', `Picking ${names[0]} tells git that you're done with it.`, ["Yes, it's solved", 'Cancel']) !== 0) return;
+    await work('stage', (r) => window.bajen.gitStage(r, names, on));
+  }
+  async function commit() {
+    if (!data || commitButton.disabled) return;
+    const text = message.value.trim();
+    if (!text) { toast('Write a message first'); message.focus(); return; }
+    const mine = repo;
+    if (!await beforeCommit(mine) || mine !== repo) return;
+    const all = !data.status.staged.length;
+    if (await work('commit', (r) => window.bajen.gitCommit(r, text, all))) {
+      drafts.delete(mine);
+      if (mine === repo) message.value = '';
+      toast('Committed');
+    }
+  }
+  async function sync(how) {
+    const done = { push: 'Pushed', publish: 'Published', pull: 'Pulled' };
+    if (await work(how, (r) => window.bajen.gitSync(r, how))) toast(done[how]);
+  }
+  commitButton.addEventListener('click', commit);
+  syncButton.addEventListener('click', () => syncHow && sync(syncHow));
+  message.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); commit(); }
+  });
+
   let data = null;
   function draw() {
+    drawCommit();
     if (picking || !data) return;
     const scroll = view.scrollTop;
     view.innerHTML = '';
@@ -138,10 +222,13 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
     });
     section('changes', 'CHANGES', status.staged.length + status.changed.length, () => {
       if (!status.staged.length && !status.changed.length) note(view, 'Nothing changed since the last commit');
-      if (status.staged.length) note(view, 'Ready to commit (staged)');
-      for (const f of status.staged.slice(0, 500)) fileRow(f, 1, `staged:${f.file}`, { staged: true });
-      if (status.staged.length && status.changed.length) note(view, 'Not staged');
-      for (const f of status.changed.slice(0, 500)) fileRow(f, 1, `changed:${f.file}`, {});
+      const names = (list) => list.flatMap((f) => (f.from ? [f.from, f.file] : [f.file]));
+      const heading = (text, acts) => row(view, { depth: 1, text, cls: 'note', acts });
+      const whole = status.changed.filter((f) => f.letter !== '!');
+      if (status.staged.length) heading('Ready to commit (staged)', [[MINUS, 'Take all out', () => stage(names(status.staged), false)]]);
+      for (const f of status.staged.slice(0, 500)) fileRow(f, 1, `staged:${f.file}`, { staged: true }, [[MINUS, 'Take out of the next commit', () => stage(names([f]), false)]]);
+      if (status.changed.length) heading('Not staged', whole.length ? [[PLUS, 'Pick all', () => stage(names(whole), true)]] : []);
+      for (const f of status.changed.slice(0, 500)) fileRow(f, 1, `changed:${f.file}`, {}, [[PLUS, 'Pick for the next commit', () => stage(names([f]), true, f.letter === '!')]]);
       if (Math.max(status.staged.length, status.changed.length) > 500) note(view, 'Only the first 500 files are shown');
     });
     section('commits', 'COMMITS', 0, () => {
@@ -162,6 +249,7 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
   // The list of projects: when no project is open, or when you click the project's name.
   async function pick() {
     picking = true;
+    drawCommit();
     const mine = ++turn;
     const list = await window.bajen.gitProjects([repo && repo.slice(0, repo.lastIndexOf('/')), ...await folders()]);
     if (mine !== turn) return;
@@ -178,6 +266,9 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
   function use(path) {
     picking = false;
     if (path !== repo) {
+      if (repo) drafts.set(repo, message.value);
+      message.value = drafts.get(path) || '';
+      said.textContent = '';
       repo = path;
       data = null;
       count = 50;
@@ -189,6 +280,7 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
     shown = '';
     title.textContent = repo.split('/').pop();
     title.title = `${repo}\nClick to pick another project`;
+    drawCommit();
     if (!data) { view.innerHTML = ''; note(view, 'Loading…', 0); }
     return refresh();
   }
@@ -201,6 +293,7 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
     if (res.error) {
       data = null;
       shown = '';
+      drawCommit();
       view.innerHTML = '';
       note(view, `Git says: ${res.error}`, 0);
       return;
@@ -229,9 +322,9 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
   title.addEventListener('click', () => { if (!picking) pick(); else if (repo) use(repo); });
   document.getElementById('git-refresh').addEventListener('click', () => {
     if (picking) { pick(); return; }
-    shown = '';
     loaded.clear();
-    refresh();
+    if (data && data.remotes.length) work('fetch', (r) => window.bajen.gitSync(r, 'fetch')); // also asks what's new online
+    else { shown = ''; refresh(); }
   });
 
   // Keep up with changes made anywhere (the editor, the terminal, another program) while the view is showing.
@@ -245,6 +338,8 @@ window.startGitView = function ({ iconFor, showDiff, onChanged, folders }) {
   return {
     follow,
     refresh,
+    write: () => message.focus(),
+    next: () => (syncHow ? { name: syncButton.textContent, run: () => sync(syncHow) } : null),
     async show(candidates) {
       visible = true;
       if (repo && !picking) { await refresh(); return; }

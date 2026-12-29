@@ -1,6 +1,7 @@
 {
   "theme": "clawd-snow-day",
   "ideTheme": "ayu-mirage",
+  "iconTheme": "ext:monokai.theme-monokai-pro-vscode/Monokai Pro Icons",
   "logo": "../logos/logo.txt",
   "ideLogo": "../logos/ide-logo.txt",
   "logoColors": {
@@ -23,7 +24,15 @@
   "fontFamily": "JetBrainsMono Nerd Font Mono",
   "fontSize": 13,
   "lineHeight": 1.15,
+  "editorMode": "cursor",
+  "autoSave": true,
+  "formatOnSave": false,
+  "autoFetch": true,
+  "editorFontFamily": "JetBrainsMono Nerd Font Mono",
+  "editorFontSize": 14,
+  "editorLineHeight": 1.05,
   "copyOnSelect": true,
+  "rememberSession": true,
   "animatedBackground": true,
   "split": "off"
 }
