@@ -3,23 +3,32 @@
 // ssh and nvim all work), and a status bar at the bottom. The first tab shows the logo.
 
 (async function () {
-  const { config, theme, logo, testInput, testTabs, testSwitchTo, testIde, testAction } = await window.bajen.getSettings();
+  const { config, theme: normalTheme, ideTheme, logo, ideLogo, testInput, testTabs, testSwitchTo, testIde, testAction } = await window.bajen.getSettings();
 
   // ---------- theme colours on the window ----------
+  // The normal view and the IDE view each have their own theme ("theme" and "ideTheme" in config.json).
+  // "theme" is the one showing now; toggleIde switches it.
+  let theme = normalTheme;
   const root = document.documentElement.style;
-  root.setProperty('--sky-top', theme.window.skyTop);
-  root.setProperty('--sky-bottom', theme.window.skyBottom);
-  root.setProperty('--glass', theme.window.glass);
-  root.setProperty('--glass-border', theme.window.glassBorder);
-  if (theme.accent) root.setProperty('--accent', theme.accent);
-  root.setProperty('--text', theme.terminal.foreground);
-  root.setProperty('--text-dim', theme.subtitleColor);
-  document.getElementById('status-theme').textContent = theme.name;
-  root.setProperty('--code-font', `"${config.fontFamily}", monospace`);
-  // The theme's 16 terminal colours become --t-red, --t-blue, ... so the whole IDE follows the theme.
-  for (const [name, value] of Object.entries(theme.terminal)) root.setProperty(`--t-${name}`, value);
   const hexRgb = (hex) => { const n = parseInt(hex.replace('#', '').slice(0, 6), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
-  root.setProperty('--base-rgb', hexRgb(theme.window.skyTop));
+  root.setProperty('--code-font', `"${config.fontFamily}", monospace`);
+  function applyTheme(next) {
+    theme = next;
+    root.setProperty('--sky-top', theme.window.skyTop);
+    root.setProperty('--sky-bottom', theme.window.skyBottom);
+    root.setProperty('--glass', theme.window.glass);
+    root.setProperty('--glass-border', theme.window.glassBorder);
+    root.setProperty('--accent', theme.accent || theme.terminal.cursor);
+    root.setProperty('--text', theme.terminal.foreground);
+    root.setProperty('--text-dim', theme.subtitleColor);
+    root.setProperty('--base-rgb', hexRgb(theme.window.skyTop));
+    document.getElementById('status-theme').textContent = theme.name;
+    // The theme's 16 terminal colours become --t-red, --t-blue, ... so the whole IDE follows the theme.
+    for (const [name, value] of Object.entries(theme.terminal)) root.setProperty(`--t-${name}`, value);
+    const code = theme.code || {};
+    for (const [name, plain] of [['added', 'green'], ['changed', 'blue'], ['removed', 'red']]) root.setProperty(`--${name}`, code[name] || theme.terminal[plain]);
+  }
+  applyTheme(normalTheme);
 
   // The moving background: the theme's live scene if it has one, else plain falling snow.
   const sceneRunning = theme.backdrop && config.animatedBackground !== false
@@ -30,6 +39,8 @@
   await document.fonts.ready;
 
   // ---------- the logo ----------
+  document.getElementById('empty-logo').textContent = ideLogo.replace(/\s+$/, '');
+
   function colour(hex) {
     const n = parseInt(hex.replace('#', ''), 16);
     return `\x1b[38;2;${(n >> 16) & 255};${(n >> 8) & 255};${n & 255}m`;
@@ -183,8 +194,8 @@
   // them, the fix switches itself off (the boxes come back, nothing else breaks).
   // It also makes the line you're on in Neovim see-through: nvim-look.lua gives it the ACTIVE_LINE colour
   // (3.5% text colour over the sky colour), and here that is drawn as 3.5% text colour over the real scene.
-  const ACTIVE_LINE = parseInt(mix(theme.window.skyTop, theme.terminal.foreground, 0.035).slice(1), 16);
-  const ACTIVE_LINE_DRAWN = hexRgb(theme.terminal.foreground).split(', ').map((v) => v / 255);
+  const ACTIVE_LINE = parseInt(mix(ideTheme.window.skyTop, ideTheme.terminal.foreground, 0.035).slice(1), 16);
+  const ACTIVE_LINE_DRAWN = hexRgb(ideTheme.terminal.foreground).split(', ').map((v) => v / 255);
   function fixDimBoxes(webgl) {
     const holder = webgl._renderer && webgl._renderer._rectangleRenderer;
     const proto = holder && holder.value && Object.getPrototypeOf(holder.value);
@@ -502,6 +513,7 @@
       if (arrows[key] && active && active.panes.length > 1) return () => moveFocus(...arrows[key]);
       if (key === 'n') return () => window.bajen.newWindow();
       if (key === 'e') return () => toggleIde();
+      if (key === 'g') return () => showSide(gitShowing() ? 'files' : 'git');
       if (key === 'b') return () => document.body.classList.contains('ide') && toggleSidebar();
       if (key === 'j') return () => document.body.classList.contains('ide') && togglePanel();
       // In a Markdown file, Ctrl+Shift+V flips between the text and the preview (like Cursor).
@@ -761,6 +773,70 @@
     toast(`Renamed to ${name}`);
   }
 
+  // ---------- the side panel: Files or Git ----------
+  const gitShowing = () => document.body.classList.contains('ide') && !document.body.classList.contains('no-sidebar')
+    && document.body.classList.contains('side-git');
+
+  // A file's changes open in a tab of their own next to your files.
+  function openDiff(what) {
+    const path = `changes:${what.repo}:${what.hash || (what.staged ? 'staged' : 'now')}:${what.file}`;
+    let f = openFiles.find((o) => o.path === path);
+    if (!f) {
+      f = { path, kind: 'diff', view: 'diff', what };
+      makeFileTab(path, f);
+      const name = what.file.split('/').pop();
+      f.el.querySelector('.ename').textContent = `${name} ${what.hash ? `(${what.hash.slice(0, 7)})` : '(changes)'}`;
+      f.el.querySelector('.eclose').title = 'Close';
+      f.el.title = `Changes in ${what.file}`;
+    }
+    f.what = what;
+    showFileTab(path);
+    f.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    diffEl.focus();
+  }
+  const diffEl = document.getElementById('diff-view');
+  let diffShown = null; // the text on screen, so an update doesn't redraw for nothing
+  async function loadDiff(f) {
+    const { what } = f;
+    document.getElementById('diff-title').textContent = what.file;
+    document.getElementById('diff-about').textContent = what.hash ? `in commit ${what.hash.slice(0, 7)}` : what.staged ? 'ready to commit (staged)' : 'since the last commit';
+    document.getElementById('diff-open').style.display = !what.hash && what.letter === 'D' ? 'none' : '';
+    const body = document.getElementById('diff-body');
+    if (diffShown && diffShown.path !== f.path) { body.innerHTML = ''; diffShown = null; }
+    const res = await window.bajen.gitDiff(what.repo, what);
+    if (currentFile() !== f) return;
+    const text = res.error ? '' : res.text;
+    if (res.error) toast(res.error);
+    if (diffShown && diffShown.path === f.path && diffShown.text === text) return;
+    const same = diffShown && diffShown.path === f.path;
+    diffShown = { path: f.path, text };
+    window.renderDiff(body, text);
+    if (!same) diffEl.scrollTop = 0;
+  }
+  document.getElementById('diff-open').addEventListener('click', () => {
+    const f = currentFile();
+    if (f && f.kind === 'diff') openFile(`${f.what.repo}/${f.what.file}`);
+  });
+
+  const gitView = window.startGitView({
+    iconFor,
+    showDiff: openDiff,
+    onChanged: () => { const f = currentFile(); if (f && f.kind === 'diff' && !f.what.hash) loadDiff(f); },
+    folders: async () => [ideRoot, (await window.bajen.info(active.id))?.home],
+  });
+
+  async function showSide(side) {
+    if (!document.body.classList.contains('ide')) await toggleIde(true);
+    if (document.body.classList.contains('no-sidebar')) toggleSidebar();
+    document.body.classList.toggle('side-git', side === 'git');
+    for (const b of document.querySelectorAll('#side-switch button')) b.classList.toggle('on', b.dataset.side === side);
+    if (side !== 'git') { gitView.hide(); return; }
+    // The project of the file you're looking at, else of the explorer's folder, else of the terminal's folder.
+    const f = currentFile();
+    await gitView.show([f && f.kind !== 'diff' ? f.path : null, ideRoot, active && await window.bajen.folder(active.id)]);
+  }
+  for (const b of document.querySelectorAll('#side-switch button')) b.addEventListener('click', () => showSide(b.dataset.side));
+
   // Right-click menu.
   const menuEl = document.createElement('div');
   menuEl.id = 'context-menu';
@@ -849,10 +925,10 @@
     new ResizeObserver(fit).observe(parent);
 
     async function start(file) {
-      wrapEl.classList.remove('view-image', 'view-preview'); // a terminal must be visible while it starts
+      wrapEl.classList.remove('view-image', 'view-preview', 'view-diff'); // a terminal must be visible while it starts
       const { term, fit: fitAddon } = makeTerminal({
         lineHeight: config.lineHeight * 1.05, // a little more air between lines of code
-        theme: { ...theme.terminal, cursor: mix(theme.window.skyTop, theme.terminal.foreground, 0.55) }, // a soft cursor
+        theme: { ...ideTheme.terminal, cursor: mix(ideTheme.window.skyTop, ideTheme.terminal.foreground, 0.55) }, // a soft cursor
       });
       const el = document.createElement('div');
       el.className = 'nvim-term';
@@ -900,7 +976,7 @@
     // The status line: mode, cursor, indent and language.
     function showState() {
       const f = currentFile();
-      if (!last || !f || f.kind === 'image') return;
+      if (!last || !f || f.kind !== 'text') return;
       setMode(MODES[last.mode[0]] || 'NORMAL');
       document.getElementById('ed-position').textContent = `Ln ${last.line}, Col ${last.col}`;
       document.getElementById('ed-indent').textContent = `${last.tabs ? 'Tab size' : 'Spaces'}: ${last.indent}`;
@@ -993,6 +1069,8 @@
     document.getElementById('ed-modified').textContent = f && f.kind === 'text' && editor.isModified(file) ? ' [+]' : '';
     document.body.classList.add('has-file');
     applyView();
+    if (f && f.kind === 'diff') document.getElementById('ed-file').textContent = f.what.file;
+    else gitView.follow(file); // the Git view shows the project of the file you're looking at
   }
 
   function makeFileTab(file, f) {
@@ -1058,6 +1136,8 @@
   async function toggleIde(force) {
     const on = force !== undefined ? force : !document.body.classList.contains('ide');
     document.body.classList.toggle('ide', on);
+    applyTheme(on ? ideTheme : normalTheme);
+    for (const tab of tabs) for (const p of tab.panes) p.term.options.theme = theme.terminal;
     if (on) {
       // The explorer shows the folder your terminal is in.
       const folder = active ? await window.bajen.folder(active.id) : null;
@@ -1066,6 +1146,7 @@
         expanded.clear();
         await loadTree();
         if (editor) editor.cd(folder); // so find-files and grep in Neovim look in the same folder
+        gitView.follow(folder);
       }
       ensureEditor();
     }
@@ -1104,13 +1185,19 @@
     const f = currentFile();
     const md = !!(f && f.kind === 'text' && isMarkdown(f.path));
     const image = !!(f && f.kind === 'image');
-    const view = image ? 'image' : md ? f.view : 'code';
+    const diff = !!(f && f.kind === 'diff');
+    const view = image ? 'image' : diff ? 'diff' : md ? f.view : 'code';
     document.body.classList.toggle('md-file', md);
-    document.body.classList.toggle('image-file', image);
-    wrapEl.classList.remove('view-code', 'view-split', 'view-preview', 'view-image');
+    document.body.classList.toggle('image-file', image || diff);
+    wrapEl.classList.remove('view-code', 'view-split', 'view-preview', 'view-image', 'view-diff');
     wrapEl.classList.add(`view-${view}`);
     for (const b of document.querySelectorAll('#md-views button')) b.classList.toggle('on', b.dataset.view === view);
     if (image) showImage(f.path);
+    else if (diff) {
+      document.getElementById('ed-position').textContent = '';
+      document.getElementById('ed-language').textContent = 'Changes';
+      loadDiff(f);
+    }
     else if (view !== 'code') renderPreview();
     if (editor) editor.showState();
   }
@@ -1285,11 +1372,20 @@
     }, 6000);
   }
   // Test helper only: "new-file", "new-folder" or "rename:<name>" in the explorer, 8 seconds in.
+  // "git" shows the Git view; "git:a|b" then clicks the rows called a and b, one after the other.
   if (testAction) {
     setTimeout(() => {
       if (testAction === 'new-file') newItem(false);
       else if (testAction === 'new-folder') newItem(true);
       else if (testAction.startsWith('view:')) setView(testAction.slice(5));
+      else if (testAction === 'git' || testAction.startsWith('git:')) {
+        showSide('git');
+        testAction.slice(4).split('|').filter(Boolean).forEach((name, i) => setTimeout(() => {
+          const row = [...document.querySelectorAll('#git-view .node')].find((r) => r.querySelector('.fname').textContent.startsWith(name));
+          if (row) row.click(); else console.log(`no row called ${name}`);
+        }, 1500 * (i + 1)));
+      }
+      else if (testAction === 'leave-ide') toggleIde(false);
       else if (testAction === 'hide-panel') togglePanel();
       else if (testAction.startsWith('drop:')) dropPictures(testAction.slice(5).split('+'), active.pane.el);
       else if (testAction.startsWith('drop-editor:')) dropPictures(testAction.slice(12).split('+'), document.getElementById('editor'));
