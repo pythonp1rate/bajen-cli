@@ -393,6 +393,9 @@ Drag a file tab to change the order.
 - **CSV:** every column has its own colour in BAJEN IDE. **Ctrl+Shift+V** shows it as a table, and clicking a column's name sorts it.
 - **PDF:** opens in a tab.
 - **TODO list:** the list button at the top of the Search view shows every `TODO`, `FIXME`, `HACK`, `XXX` and `BUG` in comments, and empty `[ ]` boxes.
+- **Pokémon:** they walk around at the bottom of the explorer, like in Cursor. **+** adds one (or picks a surprise), **−** removes one.
+  Hold the mouse over one to make it happy. Drag the line above to change the height, or click **POKÉMON** to fold it away.
+  Background (forest, castle, beach) and size are in the settings (**Ctrl+,**). The pictures come from the extension "VS Code Pokémon", so that has to be installed in Cursor or VS Code.
 - **Live Server:** right-click an HTML file and choose **Open with Live Server**. The page reloads when you save. Only this computer can see it.
   Click **Live** at the bottom to stop it.
 
@@ -470,6 +473,7 @@ bajen-cli/app/
 │   ├── database.js      ← talks to Postgres
 │   ├── databaseview.js  ← draws the Database view and runs your SQL
 │   ├── tableview.js     ← draws tables and reads CSV
+│   ├── pokemon.js       ← the Pokémon at the bottom of the explorer
 │   ├── live.js          ← the small web server for HTML files
 │   ├── scene.js         ← the animated Snow Day scene (drawn on the graphics card)
 │   └── snow.js          ← simple falling snow, used only if the scene can't run

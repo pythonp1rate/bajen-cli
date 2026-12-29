@@ -176,6 +176,33 @@ function loadIcons(id, light) {
   return { id, fonts, icons, noArrows: !!j.hidesExplorerArrows, ...maps };
 }
 
+// Pictures for pokemon.js, from the extension "VS Code Pokémon". null if you don't have it.
+function pokemon() {
+  const url = (f) => require('url').pathToFileURL(f).href;
+  for (const place of PLACES()) {
+    let dirs = [];
+    try { dirs = fs.readdirSync(place).filter((d) => /^jakobhoeg\.vscode-pokemon-/.test(d)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })); } catch { continue; }
+    for (const d of dirs) {
+      const media = path.join(place, d, 'media');
+      const list = [];
+      try {
+        for (const gen of fs.readdirSync(media).filter((g) => /^gen\d+$/.test(g)).sort()) for (const name of fs.readdirSync(path.join(media, gen))) {
+          const dir = path.join(media, gen, name);
+          const has = (k) => fs.existsSync(path.join(dir, `${k}_8fps.gif`));
+          if (!/^[\w-]{1,40}$/.test(name) || !has('default_idle') || !has('default_walk')) continue;
+          const left = has('default_walk_left');
+          const file = fs.openSync(path.join(dir, 'default_idle_8fps.gif'), 'r');
+          const head = Buffer.alloc(8);
+          try { fs.readSync(file, head, 0, 8, 0); } finally { fs.closeSync(file); }
+          list.push({ name, gen: `Generation ${gen.slice(3)}`, root: url(dir), left, shiny: has('shiny_idle') && has('shiny_walk') && (!left || has('shiny_walk_left')), pixels: head.readUInt16LE(6) > 32 ? 64 : 32 });
+        }
+      } catch { continue; }
+      if (list.length) return { media: url(media), list };
+    }
+  }
+  return null;
+}
+
 // Snippets: short words that turn into ready-made code. From your extensions, and the ones you wrote yourself.
 function snippets() {
   const found = new Map(); // so the same one from Cursor and VS Code only shows once
@@ -270,4 +297,4 @@ async function install(namespace, extension) {
   return got;
 }
 
-module.exports = { snippets, list, known, load, loadIcons, search, install, setDownloads: (dir) => { downloads = dir; } };
+module.exports = { pokemon, snippets, list, known, load, loadIcons, search, install, setDownloads: (dir) => { downloads = dir; } };

@@ -263,7 +263,8 @@ const isTheme = (v) => themeNames().includes(v);
 const SETTINGS = {
   fontSize: between(7, 40), editorFontSize: between(7, 40), fontFamily: (v) => words(80)(v) && !!v.trim(), editorFontFamily: (v) => words(80)(v) && !!v.trim(),
   autoSave: yesNo, formatOnSave: yesNo, wordWrap: yesNo, minimap: yesNo, autoFetch: yesNo, copyOnSelect: yesNo, rememberSession: yesNo, animatedBackground: yesNo,
-  theme: isTheme, ideTheme: (v) => themes.known('themes', v), iconTheme: (v) => v === '' || themes.known('iconThemes', v), subtitle: words(80), split: (v) => ['off', 'right', 'down'].includes(v),
+  theme: isTheme, ideTheme: (v) => themes.known('themes', v), pokemon: (v) => Array.isArray(v) && v.length <= 20 && v.every((n) => /^[\w-]{1,40}(:shiny)?$/.test(n)),
+  pokemonSize: (v) => ['nano', 'small', 'medium', 'large'].includes(v), pokemonTheme: (v) => ['none', 'forest', 'castle', 'beach'].includes(v), iconTheme: (v) => v === '' || themes.known('iconThemes', v), subtitle: words(80), split: (v) => ['off', 'right', 'down'].includes(v),
 };
 ipcMain.handle('settings:themes', () => themeNames());
 
@@ -273,6 +274,7 @@ ipcMain.handle('themes:list', (_event, kind) => themes.list(kind === 'icons' ? '
 ipcMain.handle('themes:get', (_event, id) => theme(() => themes.load(String(id)), 'theme'));
 ipcMain.handle('themes:icons', (_event, id, light) => theme(() => themes.loadIcons(String(id), light), 'icons'));
 ipcMain.handle('themes:search', (_event, words) => theme(() => themes.search(words), 'found'));
+ipcMain.handle('pokemon:list', () => themes.pokemon());
 ipcMain.handle('snippets:list', () => themes.snippets());
 ipcMain.handle('themes:install', (_event, namespace, extension) => theme(() => themes.install(namespace, extension), 'got'));
 

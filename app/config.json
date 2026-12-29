@@ -1,6 +1,12 @@
 {
   "theme": "clawd-snow-day",
   "ideTheme": "ayu-mirage",
+  "pokemon": [
+    "snorlax",
+    "wooper"
+  ],
+  "pokemonSize": "medium",
+  "pokemonTheme": "forest",
   "iconTheme": "ext:monokai.theme-monokai-pro-vscode/Monokai Pro Icons",
   "logo": "../logos/logo.txt",
   "ideLogo": "../logos/ide-logo.txt",

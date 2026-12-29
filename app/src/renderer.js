@@ -1844,6 +1844,7 @@
     choose: { ideTheme: () => chooseTheme(), iconTheme: () => chooseIcons() },
     openConfig: async () => { if (!inIde()) await toggleIde(true); openFile(configFile); },
     changed(name, value) {
+      if (name.startsWith('pokemon')) pokemon.dress();
       if (name === 'fontSize') setFontSize(value);
       if (name === 'editorFontSize') setFontSize(fontSize);
       if (!editor || !editor.setOptions) return;
@@ -1869,7 +1870,7 @@
       editor: editorMode,
       folder: ideRoot,
       side: (document.querySelector('#side-switch .on') || { dataset: { side: 'files' } }).dataset.side,
-      layout: { sidebar: size('--sidebar-w'), panel: size('--panel-h'), preview: size('--preview-w'), noSidebar: has('no-sidebar'), noPanel: has('no-panel') },
+      layout: { sidebar: size('--sidebar-w'), panel: size('--panel-h'), preview: size('--preview-w'), pokemon: size('--pokemon-h'), noPokemon: pokemon.folded, noSidebar: has('no-sidebar'), noPanel: has('no-panel') },
       here: ideRoot && {
         files: files.map((f) => ({ path: f.path, view: f.view })),
         shown: files.some((f) => f.path === shownPath) ? shownPath : null,
@@ -1919,10 +1920,11 @@
     if (split.isOpen) editor.focusLeft();
   }
 
-  function restoreLayout({ sidebar, panel, preview, noSidebar, noPanel } = {}) {
-    for (const [name, value] of [['--sidebar-w', sidebar], ['--panel-h', panel], ['--preview-w', preview]]) {
+  function restoreLayout({ sidebar, panel, preview, pokemon: pokemonHeight, noPokemon, noSidebar, noPanel } = {}) {
+    for (const [name, value] of [['--sidebar-w', sidebar], ['--panel-h', panel], ['--preview-w', preview], ['--pokemon-h', pokemonHeight]]) {
       if (/^\d+(\.\d+)?px$/.test(value)) root.setProperty(name, value);
     }
+    if (noPokemon) pokemon.fold(true);
     if (noSidebar) toggleSidebar();
     if (noPanel) togglePanel();
   }
@@ -1935,6 +1937,7 @@
   // ---------- choosing a theme, file icons, and getting more ----------
   function useIdeTheme(next) {
     ideTheme = next;
+    pokemon.setLight(next.light);
     setActiveLine();
     if (inIde()) { applyTheme(next); colourTerminals(); }
     for (const e of Object.values(editors)) if (e) e.setTheme(next);
@@ -1998,6 +2001,11 @@
       },
     });
   }
+
+  // ---------- Pokémon at the bottom of the explorer ----------
+  const pokemon = window.startPokemon({ config, toast, choose: (what) => finder.choose(what) });
+  pokemon.setLight(ideTheme.light);
+  async function pokemonHere(what) { if (!inIde()) await toggleIde(true); await showSide('files'); await pokemon[what](); }
 
   // ---------- Live Server ----------
   const liveEl = document.getElementById('status-live');
@@ -2228,6 +2236,10 @@
     const width = Math.max(160, Math.min(600, e.clientX - left));
     root.setProperty('--sidebar-w', `${width}px`);
   });
+  makeResizer('pokemon-resizer', (e) => {
+    const bottom = document.getElementById('pokemon').getBoundingClientRect().bottom;
+    root.setProperty('--pokemon-h', `${Math.max(90, Math.min(window.innerHeight / 2, bottom - e.clientY - 28))}px`);
+  });
   makeResizer('split-resizer', (e) => {
     const rect = document.getElementById('groups').getBoundingClientRect();
     root.setProperty('--split-w', `${Math.max(200, Math.min(rect.width - 200, rect.right - e.clientX))}px`);
@@ -2273,6 +2285,8 @@
       ['Themes: choose colours', 'Ctrl+K Ctrl+T', () => chooseTheme()],
       ['Themes: choose file icons', '', () => chooseIcons()],
       ['Themes: get more online', '', () => getThemes()],
+      ['Pokémon: add one', '', () => pokemonHere('addOne')],
+      ['Pokémon: remove one', '', () => pokemonHere('removeOne')],
       ['List of TODOs', '', async () => { await showSide('search'); finder.showTodos(); }],
       f && isReal(f) && /\.html?$/i.test(f.path) && ['Live Server: open this page in the browser', '', () => goLive(f.path)],
       !liveEl.hidden && ['Live Server: stop', '', stopLive],

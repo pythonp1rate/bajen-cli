@@ -91,6 +91,15 @@
         <div id="database-view" class="database-only"></div>
         <div class="side-head tests-only"><span class="side-title">TESTS</span><span id="tests-summary"></span></div>
         <div id="tests-view" class="tests-only"></div>
+        <section id="pokemon" class="files-only" aria-label="Pokémon" hidden>
+          <div id="pokemon-resizer" class="resizer"></div>
+          <div id="pokemon-head">
+            <button id="pokemon-toggle" aria-expanded="true"><span class="chev">&#xeab6;</span><span>POKÉMON</span></button>
+            <button id="pokemon-add" class="mini-button" title="Add a Pokémon" aria-label="Add a Pokémon">&#xea60;</button>
+            <button id="pokemon-remove" class="mini-button" title="Remove a Pokémon" aria-label="Remove a Pokémon">&#xeb3b;</button>
+          </div>
+          <div id="pokemon-place"><div id="pokemon-front"></div></div>
+        </section>
       </aside>
       <div id="sidebar-resizer" class="resizer vertical"></div>
       <div id="center">
@@ -220,6 +229,7 @@
   <script src="databaseview.js"></script>
   <script src="notebookview.js"></script>
   <script src="pages.js"></script>
+  <script src="pokemon.js"></script>
   <script src="gitview.js"></script>
   <script src="dockerview.js"></script>
   <script src="finder.js"></script>

@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('bajen', {
   liveStart: (root, page) => ipcRenderer.invoke('live:start', root, page),
   liveStop: () => ipcRenderer.invoke('live:stop'),
   findTodos: (root) => ipcRenderer.invoke('find:todos', root),
+  pokemon: () => ipcRenderer.invoke('pokemon:list'),
   snippets: () => ipcRenderer.invoke('snippets:list'),
   themesInstall: (namespace, extension) => ipcRenderer.invoke('themes:install', namespace, extension),
   format: (what) => ipcRenderer.invoke('prettier:format', what),

@@ -22,6 +22,8 @@ window.startSettings = function ({ config, changed, toast, openConfig, choose })
     ['Look', [
       ['ideTheme', 'Theme in BAJEN IDE and Neovim mode', 'The ones from Cursor too, and more online', 'choose'],
       ['iconTheme', 'File icons', 'The ones from Cursor too, and more online', 'choose'],
+      ['pokemonTheme', 'Background behind the Pokémon', 'At the bottom of the explorer', 'pick', { options: [['forest', 'Forest'], ['castle', 'Castle'], ['beach', 'Beach'], ['none', 'None']], normal: 'forest' }],
+      ['pokemonSize', 'Size of the Pokémon', '', 'pick', { options: [['nano', 'Tiny'], ['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], normal: 'medium' }],
       ['theme', 'Theme in the terminal', '', 'pick', { later: true, options: 'themes' }],
       ['animatedBackground', 'Moving background', 'The snow scene', 'switch', { later: true, normal: true }],
       ['subtitle', 'Words under the logo', '', 'text', { later: true }],
@@ -79,7 +81,7 @@ window.startSettings = function ({ config, changed, toast, openConfig, choose })
         text.htmlFor = `set-${name}`;
         add(text, 'span', 'setting-name', label);
         if (about) add(text, 'span', 'setting-about', about);
-        const now = config[name] ?? (kind === 'switch' ? !!extra.normal : name === 'editorFontSize' ? config.fontSize : name === 'editorFontFamily' ? config.fontFamily : name === 'ideTheme' ? config.theme : '');
+        const now = config[name] ?? (kind === 'switch' ? !!extra.normal : name === 'editorFontSize' ? config.fontSize : name === 'editorFontFamily' ? config.fontFamily : name === 'ideTheme' ? config.theme : extra.normal ?? '');
         if (kind === 'switch') {
           const b = add(row, 'button', 'switch');
           b.id = `set-${name}`;

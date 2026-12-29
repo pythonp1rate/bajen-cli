@@ -1391,3 +1391,31 @@ body:has(.resizer.dragging) iframe { pointer-events: none; }
 :is(.nb-cells, .db-top textarea, .nb-text, .nb-source, .nb-out, .db-rows, #database-view)::-webkit-scrollbar-corner { background: transparent; }
 :is(.nb-cells, .db-top textarea, .nb-text, .nb-source, .nb-out, .db-rows, #database-view)::-webkit-scrollbar-thumb { background: rgba(var(--lift-soft), 0.12); border-radius: 5px; }
 .db-bar .wide-button:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font-weight: 400; }
+
+/* ---------- Pokémon at the bottom of the explorer (pokemon.js) ---------- */
+#pokemon { flex: 0 0 auto; position: relative; margin-top: auto; }
+#pokemon[hidden] { display: none; }
+#pokemon-resizer { position: relative; z-index: 6; height: 1px; cursor: row-resize; }
+#pokemon.folded #pokemon-place { display: none; }
+#pokemon.folded #pokemon-resizer { pointer-events: none; }
+#pokemon-head { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 8px 0 6px; }
+#pokemon-toggle { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font: 700 11.5px var(--ui-font); cursor: pointer; }
+#pokemon-toggle .chev { flex: 0 0 14px; text-align: center; font-size: 13px; transition: transform 120ms; }
+#pokemon-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+#pokemon-head button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+#pokemon-head .mini-button { flex: 0 0 24px; height: 24px; padding: 0; font: 16px/24px "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace; }
+#sidebar:not(:hover):not(:focus-within) #pokemon-head .mini-button { display: none; }
+#pokemon-place { position: relative; height: var(--pokemon-h, 180px); max-height: 50vh; overflow: hidden; }
+#pokemon-place, #pokemon-front { background-repeat: repeat-x; background-position: bottom left; }
+#pokemon-front { position: absolute; z-index: 0; inset: 0; pointer-events: none; } /* behind them: the bushes would cut the small ones in half */
+.poke { position: absolute; z-index: 2; max-width: none; image-rendering: pixelated; user-select: none; }
+.poke-bubble { position: absolute; z-index: 4; display: none; image-rendering: pixelated; pointer-events: none; animation: poke-bubble 0.2s both; }
+.poke-ball { position: absolute; z-index: 1; width: 64px; height: 64px; background-size: 64px 384px; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.poke-ball.open { animation: poke-ball 0.45s steps(6) forwards; }
+.poke-ball.close { animation: poke-ball 0.6s steps(6) reverse; }
+.poke.coming { animation: poke-pop 150ms 315ms ease-out backwards; }
+.poke.going { animation: poke-gone 220ms ease-out forwards; }
+@keyframes poke-bubble { from { opacity: 0; transform: translate(50%, 10px); } to { opacity: 1; transform: translate(50%, 0); } }
+@keyframes poke-ball { to { background-position-y: -384px; } }
+@keyframes poke-pop { 0% { transform: scale(0.4); opacity: 0; filter: saturate(0) brightness(3); } 60% { transform: scale(1.15); opacity: 1; filter: saturate(0.8) brightness(1.1); } }
+@keyframes poke-gone { 40% { transform: scale(1.15); } 100% { transform: scale(0.4); opacity: 0; filter: saturate(0) brightness(3); } }
