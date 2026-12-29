@@ -1,6 +1,8 @@
 {
-  "theme": "ayu-mirage",
+  "theme": "clawd-snow-day",
+  "ideTheme": "ayu-mirage",
   "logo": "../logos/logo.txt",
+  "ideLogo": "../logos/ide-logo.txt",
   "logoColors": {
     "style": "plain",
     "gradient": [
