@@ -18,6 +18,13 @@ contextBridge.exposeInMainWorld('bajen', {
   checkFile: (file) => ipcRenderer.invoke('fs:check', { file }),
   create: (target, dir) => ipcRenderer.invoke('fs:create', { target, dir }),
   rename: (from, to) => ipcRenderer.invoke('fs:rename', { from, to }),
+  // The Git view (only looks, never changes a project).
+  gitFind: (start) => ipcRenderer.invoke('git:find', start),
+  gitProjects: (folders) => ipcRenderer.invoke('git:projects', folders),
+  gitOverview: (repo, count) => ipcRenderer.invoke('git:overview', repo, count),
+  gitLog: (repo, ref, count) => ipcRenderer.invoke('git:log', repo, ref, count),
+  gitFiles: (repo, hash) => ipcRenderer.invoke('git:files', repo, hash),
+  gitDiff: (repo, what) => ipcRenderer.invoke('git:diff', repo, what),
   openExternal: (url) => ipcRenderer.send('open:external', url),
   onData: (callback) => ipcRenderer.on('term:data', (_event, msg) => callback(msg.id, msg.data)),
   onExit: (callback) => ipcRenderer.on('term:exit', (_event, msg) => callback(msg.id)),
