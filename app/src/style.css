@@ -212,6 +212,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
 }
 
 .side-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -301,6 +302,132 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   font: inherit;
   outline: none;
 }
+
+/* ---------- side panel: the Files / Git switch and the Git view ---------- */
+
+#side-switch {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+  margin: 7px 8px 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+}
+#side-switch button {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font: 500 11.5px var(--ui-font);
+  cursor: pointer;
+}
+#side-switch .glyph { font-family: "JetBrainsMono Nerd Font Mono", monospace; }
+#side-switch button:hover { color: var(--text); }
+#side-switch button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+#side-switch button.on .glyph { color: var(--accent); }
+#git-count:not(:empty) {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: rgb(var(--base-rgb));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+}
+body:not(.side-git) .git-only, body.side-git .files-only { display: none; }
+
+#git-project {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 600 12px var(--ui-font);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#git-project::after { content: "  ▾"; color: var(--text-dim); }
+#git-project:hover { color: var(--accent); }
+
+#git-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; font-size: 12.5px; }
+#git-view::-webkit-scrollbar { width: 8px; }
+#git-view::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 4px; }
+#git-view .fname { flex: 0 1 auto; min-width: 40px; }
+#git-view .extra { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font-size: 11px; }
+#git-view .right { flex: 0 0 auto; color: var(--text-dim); font-size: 11px; }
+#git-view .right.added, #git-view .right.changed, #git-view .right.removed { width: 12px; text-align: center; font-weight: 700; }
+#git-view .right.added { color: var(--added); }
+#git-view .right.changed { color: var(--changed); }
+#git-view .right.removed { color: var(--removed); }
+#git-view .section { margin-top: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; color: var(--text-dim); }
+#git-view .section .right { letter-spacing: 0; }
+#git-view .section.selected { background: transparent; }
+#git-view .note { height: 21px; color: var(--text-dim); font-size: 11.5px; }
+#git-view .note:hover, #git-view .on-branch:hover { background: transparent; }
+#git-view .current .fname, #git-view .on-branch .fname { font-weight: 600; }
+#git-view .on-branch .chev { display: none; }
+#git-view .on-branch { padding-left: 8px !important; }
+#git-view .more { color: var(--accent); }
+
+/* ---------- one file's changes ---------- */
+
+#diff-view { display: none; flex: 1 1 auto; min-width: 0; overflow: auto; outline: none; }
+#editor-wrap.view-diff #editor { display: none; }
+#editor-wrap.view-diff #diff-view { display: block; }
+#diff-view::-webkit-scrollbar { width: 10px; height: 10px; }
+#diff-view::-webkit-scrollbar-corner { background: transparent; }
+#diff-view::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 5px; }
+#diff-head {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(var(--base-rgb), 0.96);
+  border-bottom: 1px solid var(--glass-border);
+  font-size: 12.5px;
+}
+#diff-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#diff-about { flex: 1 1 auto; color: var(--text-dim); white-space: nowrap; }
+#diff-open {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: 500 11.5px var(--ui-font);
+  cursor: pointer;
+}
+#diff-open:hover { background: rgba(255, 255, 255, 0.1); }
+.diff-note { padding: 14px 18px; color: var(--text-dim); font-size: 13px; }
+.diff-lines { min-width: 100%; width: max-content; padding: 6px 0 20px; font: 13px/1.5 var(--code-font); tab-size: 4; }
+.dl { display: flex; white-space: pre; border-left: 3px solid transparent; }
+.dl .num { flex: 0 0 48px; padding-right: 10px; text-align: right; color: var(--text-dim); opacity: 0.6; user-select: none; }
+.dl .sign { flex: 0 0 20px; text-align: center; font-weight: 700; user-select: none; }
+.dl .code { padding-right: 20px; user-select: text; }
+.dl.same .code { opacity: 0.75; }
+.dl.added { background: color-mix(in srgb, var(--added) 14%, transparent); border-left-color: var(--added); }
+.dl.added .sign { color: var(--added); }
+/* Taken-away lines also get a dashed edge, so they don't depend on telling red from green. */
+.dl.removed { background: color-mix(in srgb, var(--removed) 14%, transparent); border-left: 3px dashed var(--removed); }
+.dl.removed .sign { color: var(--removed); }
+.dl.part { margin-top: 8px; padding: 2px 0; background: rgba(255, 255, 255, 0.04); color: var(--text-dim); }
 
 /* ---------- right-click menu ---------- */
 
@@ -543,17 +670,30 @@ body.md-file .segmented { display: flex; }
   gap: 22px;
   color: var(--text-dim);
   font-size: 12.5px;
+  container-type: size; /* the logo below sizes itself after this area */
 }
 body.has-file #editor-empty { display: none; }
-.empty-mark {
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  color: rgba(243, 245, 251, 0.18);
+/* The block logo from logos/ide-logo.txt, bright like the one in the terminal. It shrinks when the area is narrow or low. */
+#empty-logo {
+  flex: 0 0 auto;
+  margin: 0;
+  font-family: var(--code-font);
+  font-size: clamp(5px, min(4.2cqw, (100cqh - 215px) / 7), 13px);
+  line-height: 1.15;
+  color: var(--text);
+  user-select: none;
 }
 .empty-hints { display: grid; gap: 8px; }
 .empty-hints div { display: flex; align-items: center; gap: 8px; }
-.empty-hints span { width: 150px; text-align: right; }
+.empty-hints span { width: 172px; text-align: right; white-space: nowrap; }
+/* Low area (the terminal below takes much of the window): tighter rows, and no logo if it can't fit. */
+@container (max-height: 360px) {
+  .empty-hints { gap: 3px; }
+  #empty-logo { margin-bottom: -10px; }
+}
+@container (max-height: 240px) {
+  #empty-logo { display: none; }
+}
 kbd {
   font-family: "JetBrainsMono Nerd Font Mono", monospace;
   font-size: 11px;
