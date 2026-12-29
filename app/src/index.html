@@ -20,14 +20,23 @@
     </header>
     <div id="workspace">
       <aside id="sidebar">
-        <div class="side-head">
+        <div id="side-switch">
+          <button data-side="files" class="on" title="The files in this folder"><span class="glyph">&#xf07b;</span>Files</button>
+          <button data-side="git" title="Changes, commits and branches (Ctrl+Shift+G)"><span class="glyph">&#xe0a0;</span>Git<span id="git-count"></span></button>
+        </div>
+        <div class="side-head files-only">
           <span class="side-title">EXPLORER</span>
           <span id="side-root"></span>
           <button id="side-new-file" class="mini-button" title="New file">&#xea7f;</button>
           <button id="side-new-folder" class="mini-button" title="New folder">&#xea80;</button>
           <button id="side-refresh" class="mini-button" title="Refresh">&#xf021;</button>
         </div>
-        <div id="tree"></div>
+        <div id="tree" class="files-only"></div>
+        <div class="side-head git-only">
+          <button id="git-project" title="Pick a project"></button>
+          <button id="git-refresh" class="mini-button" title="Refresh">&#xf021;</button>
+        </div>
+        <div id="git-view" class="git-only"></div>
       </aside>
       <div id="sidebar-resizer" class="resizer vertical"></div>
       <div id="center">
@@ -48,15 +57,20 @@
             <div id="editor"></div>
             <div id="preview-resizer" class="resizer vertical"></div>
             <article id="preview" class="markdown-body" tabindex="0"></article>
+            <div id="diff-view" tabindex="0">
+              <div id="diff-head"><span id="diff-title"></span><span id="diff-about"></span><button id="diff-open">Open the file</button></div>
+              <div id="diff-body"></div>
+            </div>
             <div id="image-view"><img id="image-img" alt=""></div>
             <div id="editor-empty">
-              <div class="empty-mark">BAJEN</div>
+              <pre id="empty-logo" aria-hidden="true"></pre>
               <div class="empty-hints">
                 <div><span>Open a file</span><kbd>click it in the explorer</kbd></div>
                 <div><span>Save</span><kbd>:w</kbd><kbd>Ctrl+S</kbd></div>
                 <div><span>Close file</span><kbd>:bdelete</kbd></div>
                 <div><span>Type text</span><kbd>i</kbd> then <kbd>Esc</kbd> when done</div>
                 <div><span>Editor ⇄ terminal</span><kbd>Ctrl+`</kbd></div>
+                <div><span>Changes, commits, branches</span><kbd>Ctrl+Shift+G</kbd></div>
                 <div><span>Show / hide sidebar</span><kbd>Ctrl+Shift+B</kbd></div>
                 <div><span>Leave IDE mode</span><kbd>Ctrl+Shift+E</kbd></div>
               </div>
@@ -101,6 +115,7 @@
   <script src="markdown.js"></script>
   <script src="snow.js"></script>
   <script src="scene.js"></script>
+  <script src="gitview.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>
