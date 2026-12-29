@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const pty = require('node-pty');
+const git = require('./git');
 
 const APP_DIR = path.join(__dirname, '..');
 
@@ -21,7 +22,9 @@ function readJson(file) {
 
 function loadSettings() {
   const config = readJson(path.join(APP_DIR, 'config.json'));
-  const theme = readJson(path.join(APP_DIR, 'themes', `${config.theme}.json`));
+  const themeNamed = (name) => readJson(path.join(APP_DIR, 'themes', `${name}.json`));
+  const theme = themeNamed(config.theme);
+  const ideTheme = config.ideTheme ? themeNamed(config.ideTheme) : theme; // IDE mode can have its own
 
   let logo = '';
   try {
@@ -29,10 +32,19 @@ function loadSettings() {
   } catch {
     logo = 'BAJEN\n';
   }
+  // The logo in IDE mode, shown while no file is open.
+  let ideLogo = '';
+  try {
+    ideLogo = fs.readFileSync(path.resolve(APP_DIR, config.ideLogo || '../logos/ide-logo.txt'), 'utf8');
+  } catch {
+    ideLogo = logo;
+  }
   return {
     config,
     theme,
+    ideTheme,
     logo,
+    ideLogo,
     testInput: process.env.BAJEN_TEST_INPUT || '',
     testTabs: Number(process.env.BAJEN_TEST_TABS || 0),
     testSwitchTo: Number(process.env.BAJEN_TEST_SWITCH_TO || 0),
@@ -136,7 +148,7 @@ ipcMain.handle('nvim:start', async (event, { id, cols, rows, cwd, file }) => {
     };
 
     const env = { ...terminalEnv(), BAJEN_SOCKET: socket, BAJEN_BRIDGE: path.join(__dirname, 'nvim-bridge.lua'),
-      BAJEN_THEME: JSON.stringify(loadSettings().theme) }; // for nvim-look.lua
+      BAJEN_THEME: JSON.stringify(loadSettings().ideTheme) }; // for nvim-look.lua
     const args = ['--cmd', 'lua dofile(vim.env.BAJEN_BRIDGE)', ...(file ? ['--', file] : [])];
     const startIn = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
     t.proc = pty.spawn(nvim, args, { name: 'xterm-256color', cols, rows, cwd: startIn, env });
@@ -276,6 +288,16 @@ ipcMain.handle('fs:rename', (_event, { from, to }) => {
     return { error: err.message };
   }
 });
+
+// ---------- git (for the Git view in the side panel, see git.js) ----------
+
+const answer = (promise, name) => promise.then((value) => (name ? { [name]: value } : value)).catch((err) => ({ error: err.message }));
+ipcMain.handle('git:find', (_event, start) => git.find(start));
+ipcMain.handle('git:projects', (_event, folders) => git.projects(folders));
+ipcMain.handle('git:overview', (_event, repo, count) => answer(git.overview(repo, count)));
+ipcMain.handle('git:log', (_event, repo, ref, count) => answer(git.log(repo, ref, count), 'list'));
+ipcMain.handle('git:files', (_event, repo, hash) => answer(git.files(repo, hash), 'list'));
+ipcMain.handle('git:diff', (_event, repo, what) => answer(git.diff(repo, what), 'text'));
 
 ipcMain.on('open:external', (_event, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
