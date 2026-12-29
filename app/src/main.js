@@ -9,6 +9,7 @@ const os = require('os');
 const net = require('net');
 const pty = require('node-pty');
 const git = require('./git');
+const docker = require('./docker');
 
 const APP_DIR = path.join(__dirname, '..');
 
@@ -85,11 +86,12 @@ function terminalEnv() {
   return env;
 }
 
-function startShell(win, id, cols, rows, cwd) {
+// "command" is [program, arguments] for a tab that runs something other than your shell (container logs).
+function startShell(win, id, cols, rows, cwd, command) {
   const { config } = loadSettings();
-  const shell = findShell(config.shell);
+  const [program, args] = command || [findShell(config.shell), []];
   const startIn = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
-  const proc = pty.spawn(shell, [], { name: 'xterm-256color', cols, rows, cwd: startIn, env: terminalEnv() });
+  const proc = pty.spawn(program, args, { name: 'xterm-256color', cols, rows, cwd: startIn, env: terminalEnv() });
 
   proc.onData((data) => {
     if (!win.isDestroyed()) win.webContents.send('term:data', { id, data });
@@ -202,9 +204,9 @@ function branchOf(folder) {
 
 ipcMain.handle('settings:get', () => loadSettings());
 
-ipcMain.on('term:start', (event, { id, cols, rows, cwdFrom }) => {
+ipcMain.on('term:start', (event, { id, cols, rows, cwdFrom, logsOf }) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (win && !terminals.has(id)) startShell(win, id, cols, rows, cwdFrom ? folderOf(cwdFrom) : null);
+  if (win && !terminals.has(id)) startShell(win, id, cols, rows, cwdFrom ? folderOf(cwdFrom) : null, logsOf ? docker.logsCommand(logsOf) : null);
 });
 
 ipcMain.on('term:input', (_event, { id, data }) => {
@@ -298,6 +300,11 @@ ipcMain.handle('git:overview', (_event, repo, count) => answer(git.overview(repo
 ipcMain.handle('git:log', (_event, repo, ref, count) => answer(git.log(repo, ref, count), 'list'));
 ipcMain.handle('git:files', (_event, repo, hash) => answer(git.files(repo, hash), 'list'));
 ipcMain.handle('git:diff', (_event, repo, what) => answer(git.diff(repo, what), 'text'));
+
+// ---------- Docker (for the Docker view in the side panel, see docker.js) ----------
+
+ipcMain.handle('docker:list', () => answer(docker.list(), 'list'));
+ipcMain.handle('docker:act', (_event, action, id) => answer(docker.act(action, id), 'done'));
 
 ipcMain.on('open:external', (_event, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);

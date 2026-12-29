@@ -282,6 +282,16 @@ and the same key switches back:
 - It keeps itself up to date while it's showing, and it only looks: committing, pushing and switching branch you do in
   the terminal or in Lazygit.
 
+**The Docker view:** click **Docker** at the top of the left panel. The number on it is how many containers are running.
+
+- It lists every container, grouped by project (docker compose). `1/4` means 1 of 4 is running. Click a project to fold it.
+- **●** and **running** means it's on, **○** and **stopped** means it's off.
+- The buttons on each row: **▶** start, **■** stop, **⟳** restart, and the page icon opens the **logs**.
+  Logs open in a terminal tab of their own and keep following along. Close them with the **×** on the tab, or press Ctrl+C and then Enter.
+- Point at a container for its full name, image, ports and how long it has been running or stopped.
+- It keeps itself up to date while it's showing. It can't create or remove containers: do that in the terminal
+  (`docker compose up -d` in the project's folder, for example).
+
 **Making and renaming files in the explorer** (like Cursor):
 
 - The two small buttons at the top of the explorer make a **new file** or a **new folder**. Type the name in the
@@ -323,6 +333,8 @@ bajen-cli/app/
 │   ├── nvim-look.lua    ← gives that Neovim BAJEN's colours
 │   ├── git.js           ← reads git projects (only looks)
 │   ├── gitview.js       ← draws the Git view and a file's changes
+│   ├── docker.js        ← lists, starts, stops and restarts Docker containers
+│   ├── dockerview.js    ← draws the Docker view
 │   ├── markdown.js      ← turns Markdown into the preview
 │   ├── scene.js         ← the animated Snow Day scene (drawn on the graphics card)
 │   └── snow.js          ← simple falling snow, used only if the scene can't run

@@ -157,12 +157,12 @@
 
   // A new pane: its box goes into the page first (a terminal must be visible while it starts,
   // or it measures itself as zero size), then the terminal and its shell start inside it.
-  function makePane(tab, placeIt, startFrom, { showLogo = false } = {}) {
+  function makePane(tab, placeIt, startFrom, { showLogo = false, logs = null } = {}) {
     const id = `term-${Date.now()}-${nextPane++}`;
     const { term, fit } = makeTerminal();
     const el = document.createElement('div');
     el.className = 'term';
-    const pane = { id, term, fit, el, webgl: null, tab };
+    const pane = { id, term, fit, el, webgl: null, tab, logs }; // logs: { id, name } of a container, in a log tab
     placeIt(el);
     term.open(el);
     fit.fit();
@@ -183,7 +183,7 @@
       markFocused(tab);
       refreshStatus();
     });
-    window.bajen.start(id, term.cols, term.rows, startFrom);
+    window.bajen.start(id, term.cols, term.rows, startFrom, logs && logs.id);
     return pane;
   }
 
@@ -239,7 +239,7 @@
     for (const p of tab.panes) p.el.classList.toggle('focused', split && p === tab.pane);
   }
 
-  function newTab({ showLogo = false } = {}) {
+  function newTab({ showLogo = false, logs = null } = {}) {
     const number = nextNumber++;
 
     const box = document.createElement('div');
@@ -271,7 +271,7 @@
     for (const t of tabs) t.box.classList.remove('active');
     box.classList.add('active');
     const startFrom = active ? active.id : null; // a new tab opens in the same folder as the one you're in
-    const pane = makePane(tab, (paneEl) => box.appendChild(paneEl), startFrom, { showLogo });
+    const pane = makePane(tab, (paneEl) => box.appendChild(paneEl), startFrom, { showLogo, logs });
     tab.panes.push(pane);
     tab.pane = pane;
 
@@ -463,7 +463,7 @@
       const name = info.program ? info.program.split('/').pop() : '';
       const program = name && !SHELLS.includes(name) ? name : null;
       const folder = shortFolder(info.folder, info.home);
-      tab.el.querySelector('.title').textContent = program ? `${program} · ${folder}` : folder;
+      tab.el.querySelector('.title').textContent = tab.pane.logs ? `logs · ${tab.pane.logs.name}` : program ? `${program} · ${folder}` : folder;
       if (tab === active) {
         document.getElementById('status-folder').textContent = prettyFolder(info.folder, info.home);
         document.getElementById('status-branch').textContent = info.branch || 'no git';
@@ -773,7 +773,7 @@
     toast(`Renamed to ${name}`);
   }
 
-  // ---------- the side panel: Files or Git ----------
+  // ---------- the side panel: Files, Git or Docker ----------
   const gitShowing = () => document.body.classList.contains('ide') && !document.body.classList.contains('no-sidebar')
     && document.body.classList.contains('side-git');
 
@@ -825,11 +825,22 @@
     folders: async () => [ideRoot, (await window.bajen.info(active.id))?.home],
   });
 
+  // A container's logs open in a terminal tab of their own, and keep following along.
+  function showLogs(logs) {
+    const old = tabs.find((t) => t.panes.length === 1 && t.pane.logs && t.pane.logs.id === logs.id);
+    if (document.body.classList.contains('no-panel')) togglePanel();
+    newTab({ logs });
+    if (old) closeTab(old);
+  }
+  const dockerView = window.startDockerView({ toast, showLogs });
+
   async function showSide(side) {
     if (!document.body.classList.contains('ide')) await toggleIde(true);
     if (document.body.classList.contains('no-sidebar')) toggleSidebar();
     document.body.classList.toggle('side-git', side === 'git');
+    document.body.classList.toggle('side-docker', side === 'docker');
     for (const b of document.querySelectorAll('#side-switch button')) b.classList.toggle('on', b.dataset.side === side);
+    if (side === 'docker') dockerView.show(); else dockerView.hide();
     if (side !== 'git') { gitView.hide(); return; }
     // The project of the file you're looking at, else of the explorer's folder, else of the terminal's folder.
     const f = currentFile();
@@ -1384,6 +1395,14 @@
           const row = [...document.querySelectorAll('#git-view .node')].find((r) => r.querySelector('.fname').textContent.startsWith(name));
           if (row) row.click(); else console.log(`no row called ${name}`);
         }, 1500 * (i + 1)));
+      }
+      // "docker" shows the Docker view; "docker:Stop web|Logs of web" then clicks the buttons with those names.
+      else if (testAction === 'docker' || testAction.startsWith('docker:')) {
+        showSide('docker');
+        testAction.slice(7).split('|').filter(Boolean).forEach((name, i) => setTimeout(() => {
+          const b = document.querySelector(`#docker-view [aria-label="${name}"]`);
+          if (b) b.click(); else console.log(`no button called ${name}`);
+        }, 2500 * (i + 1)));
       }
       else if (testAction === 'leave-ide') toggleIde(false);
       else if (testAction === 'hide-panel') togglePanel();

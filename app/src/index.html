@@ -22,7 +22,8 @@
       <aside id="sidebar">
         <div id="side-switch">
           <button data-side="files" class="on" title="The files in this folder"><span class="glyph">&#xf07b;</span>Files</button>
-          <button data-side="git" title="Changes, commits and branches (Ctrl+Shift+G)"><span class="glyph">&#xe0a0;</span>Git<span id="git-count"></span></button>
+          <button data-side="git" title="Changes, commits and branches (Ctrl+Shift+G)"><span class="glyph">&#xe0a0;</span>Git<span id="git-count" class="side-count"></span></button>
+          <button data-side="docker" title="Docker containers: start, stop and logs"><span class="glyph">&#xf308;</span>Docker<span id="docker-count" class="side-count"></span></button>
         </div>
         <div class="side-head files-only">
           <span class="side-title">EXPLORER</span>
@@ -37,6 +38,12 @@
           <button id="git-refresh" class="mini-button" title="Refresh">&#xf021;</button>
         </div>
         <div id="git-view" class="git-only"></div>
+        <div class="side-head docker-only">
+          <span class="side-title">CONTAINERS</span>
+          <span id="docker-summary"></span>
+          <button id="docker-refresh" class="mini-button" title="Refresh">&#xf021;</button>
+        </div>
+        <div id="docker-view" class="docker-only"></div>
       </aside>
       <div id="sidebar-resizer" class="resizer vertical"></div>
       <div id="center">
@@ -116,6 +123,7 @@
   <script src="snow.js"></script>
   <script src="scene.js"></script>
   <script src="gitview.js"></script>
+  <script src="dockerview.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

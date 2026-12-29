@@ -303,7 +303,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   outline: none;
 }
 
-/* ---------- side panel: the Files / Git switch and the Git view ---------- */
+/* ---------- side panel: the Files / Git / Docker switch and the Git view ---------- */
 
 #side-switch {
   flex: 0 0 auto;
@@ -333,7 +333,7 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
 #side-switch button:hover { color: var(--text); }
 #side-switch button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 #side-switch button.on .glyph { color: var(--accent); }
-#git-count:not(:empty) {
+.side-count:not(:empty) {
   min-width: 16px;
   padding: 0 4px;
   border-radius: 8px;
@@ -343,7 +343,8 @@ body.ide.no-panel #panel, body.ide.no-panel #panel-resizer { display: none; }
   font-weight: 700;
   line-height: 15px;
 }
-body:not(.side-git) .git-only, body.side-git .files-only { display: none; }
+body:not(.side-git) .git-only, body:not(.side-docker) .docker-only,
+body.side-git .files-only, body.side-docker .files-only { display: none; }
 
 #git-project {
   flex: 1 1 auto;
@@ -381,6 +382,26 @@ body:not(.side-git) .git-only, body.side-git .files-only { display: none; }
 #git-view .on-branch .chev { display: none; }
 #git-view .on-branch { padding-left: 8px !important; }
 #git-view .more { color: var(--accent); }
+
+/* ---------- the Docker view ---------- */
+
+#docker-summary { flex: 1 1 auto; letter-spacing: 0; color: var(--text); font-size: 11.5px; }
+#docker-view { flex: 1 1 auto; overflow: auto; padding: 2px 6px 10px; font-size: 12.5px; }
+#docker-view::-webkit-scrollbar { width: 8px; }
+#docker-view::-webkit-scrollbar-thumb { background: rgba(243, 245, 251, 0.12); border-radius: 4px; }
+#docker-view .fname { flex: 1 1 0; min-width: 40px; }
+#docker-view .right { flex: 0 0 auto; color: var(--text-dim); font-size: 11px; }
+#docker-view .section { margin-top: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; color: var(--text-dim); }
+#docker-view .section .right { letter-spacing: 0; }
+#docker-view .note { height: auto; padding: 3px 8px; white-space: normal; color: var(--text-dim); font-size: 11.5px; }
+#docker-view .note:hover { background: transparent; }
+#docker-view .container { padding: 0 4px 0 18px; gap: 4px; }
+#docker-view .ring { flex: 0 0 14px; color: var(--text-dim); }
+#docker-view .is-on .ring { color: var(--accent); }
+#docker-view .is-on .right { color: var(--text); }
+#docker-view .is-off .fname { color: var(--text-dim); }
+#docker-view .mini-button { flex: 0 0 20px; width: 20px; height: 20px; padding: 0; }
+#docker-view .mini-button:disabled { opacity: 0.35; cursor: default; }
 
 /* ---------- one file's changes ---------- */
 

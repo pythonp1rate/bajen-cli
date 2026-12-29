@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('bajen', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
-  start: (id, cols, rows, cwdFrom) => ipcRenderer.send('term:start', { id, cols, rows, cwdFrom }),
+  start: (id, cols, rows, cwdFrom, logsOf) => ipcRenderer.send('term:start', { id, cols, rows, cwdFrom, logsOf }),
   // Neovim, for the editor in IDE mode.
   nvimStart: (id, cols, rows, cwd, file) => ipcRenderer.invoke('nvim:start', { id, cols, rows, cwd, file }),
   nvimSend: (id, message) => ipcRenderer.send('nvim:send', { id, message }),
@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('bajen', {
   gitLog: (repo, ref, count) => ipcRenderer.invoke('git:log', repo, ref, count),
   gitFiles: (repo, hash) => ipcRenderer.invoke('git:files', repo, hash),
   gitDiff: (repo, what) => ipcRenderer.invoke('git:diff', repo, what),
+  // The Docker view.
+  dockerList: () => ipcRenderer.invoke('docker:list'),
+  dockerAct: (action, id) => ipcRenderer.invoke('docker:act', action, id),
   openExternal: (url) => ipcRenderer.send('open:external', url),
   onData: (callback) => ipcRenderer.on('term:data', (_event, msg) => callback(msg.id, msg.data)),
   onExit: (callback) => ipcRenderer.on('term:exit', (_event, msg) => callback(msg.id)),
